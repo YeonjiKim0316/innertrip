@@ -1,0 +1,36 @@
+# Node
+node_modules/
+dist/
+build/
+.next/
+.nuxt/
+.cache/
+
+# Env / secrets
+.env
+.env.local
+.env.*.local
+*.env
+config.js
+*.local
+
+# Supabase
+.supabase/
+supabase/.temp/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build outputs
+.wrangler/
+.cloudflare/

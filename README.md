@@ -1,0 +1,50 @@
+# InnerTrip — Trip Card
+
+가족·그룹 여행 일정을 AI와 대화로 만들고, 990원 결제로 발급받아, 회원가입 없이 비밀번호로 가족과 함께 쓰는 원페이지 트립 카드.
+
+## 핵심 컨셉
+
+- **회원가입 마찰 0** — 결제자만 소셜 로그인, 가족은 비번만
+- **990원 충동구매** — 가족 카톡 결정 즉시 결제
+- **30분 만료 샘플 + 결제 전환** — AI로 만든 일정을 잃기 싫은 심리
+- **여행 기간 한정** — 종료 + 30일 후 자동 삭제
+- **바탕화면 PWA + 실시간 동기화** — 가족이 같이 편집
+
+## 구조
+
+```
+innertrip/
+├── docs/
+│   ├── specs/       # 디자인 문서 (브레인스토밍 결과)
+│   └── plans/       # 구현 계획 (writing-plans 산출물)
+└── (향후 코드 폴더: web/, supabase/, workers/ ...)
+```
+
+## 문서
+
+- [Trip Card MVP Design Spec](docs/specs/2026-06-24-trip-card-mvp-design.md) — 전체 비전·아키텍처·sub-project 분해
+
+## Sub-project 구현 순서 (총 8주)
+
+1. 인프라 + 데이터 모델 (Supabase, RLS) — 1주
+2. AI 챗 → 샘플 trip + 30분 만료 + LP — 1.5주
+3. 소셜 로그인 + 네이버페이 + 정식 trip 전환 — 1.5주
+4. 가족 비번 입장 + 실시간 동기화 + PWA — 1주
+5. 만료/삭제 cron + 익명 아카이브 — 1주
+6. 자체 /admin 풀버전 + PostHog — 2주
+
+각 sub-project: spec → plan → impl → 머지 사이클.
+
+## 기술 스택
+
+- **Frontend**: Cloudflare Pages (정적) + PWA
+- **DB / Auth / Realtime**: Supabase Postgres
+- **Edge Functions**: Supabase + Cloudflare Workers (혼합)
+- **결제**: 네이버페이 결제 API
+- **AI**: Gemini 2.5 Flash
+- **지도**: Google Maps JS + BigDataCloud 폴백
+- **로그·분석**: PostHog 셀프호스팅
+
+## 현재 단계
+
+🚧 Sub-project 1 (인프라) 구현 plan 작성 대기.
