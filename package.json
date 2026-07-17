@@ -1,0 +1,24 @@
+{
+  "name": "innertrip",
+  "version": "1.0.0",
+  "description": "가족·그룹 여행 일정을 AI와 대화로 만들고, 990원 결제로 발급받아, 회원가입 없이 비밀번호로 가족과 함께 쓰는 원페이지 트립 카드.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.110.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^3.114.17"
+  }
+}
