@@ -1,12 +1,7 @@
-import 'dotenv/config';
-import { createClient } from '@supabase/supabase-js';
 import assert from 'node:assert/strict';
+import { makeClient, SERVICE_KEY } from './sb.ts';
 
-const url = process.env.SUPABASE_URL!;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE!;
-if (!url || !serviceKey) throw new Error('SUPABASE_URL / SUPABASE_SERVICE_ROLE 환경변수 필요');
-
-const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+const admin = makeClient(SERVICE_KEY);
 
 const EXPECTED_TABLES = [
   'trips', 'places', 'budget', 'checklist',

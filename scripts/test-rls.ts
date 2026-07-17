@@ -1,14 +1,9 @@
-import 'dotenv/config';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { SupabaseClient } from '@supabase/supabase-js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { makeClient, ANON_KEY, SERVICE_KEY } from './sb.ts';
 
-const url = process.env.SUPABASE_URL!;
-const anonKey = process.env.SUPABASE_ANON_KEY!;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE!;
-if (!url || !anonKey || !serviceKey) throw new Error('SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE 필요');
-
-const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+const admin = makeClient(SERVICE_KEY);
 
 async function createTestUser(email: string): Promise<{ id: string; client: SupabaseClient }> {
   const { data, error } = await admin.auth.admin.createUser({
@@ -18,7 +13,7 @@ async function createTestUser(email: string): Promise<{ id: string; client: Supa
   });
   assert(!error && data.user, `유저 생성 실패: ${error?.message}`);
 
-  const user = createClient(url, anonKey, { auth: { persistSession: false } });
+  const user = makeClient(ANON_KEY);
   const { error: loginErr } = await user.auth.signInWithPassword({
     email,
     password: 'TestPassword123!',
@@ -80,7 +75,7 @@ async function main() {
 
     // ── 시나리오 4: 익명은 sandbox만 insert 가능
     console.log('\n▶ 시나리오 4: 익명 sandbox 생성 vs paid 차단');
-    const anon = createClient(url, anonKey, { auth: { persistSession: false } });
+    const anon = makeClient(ANON_KEY);
     const { data: sb, error: sbErr } = await anon.rpc('create_sandbox_trip');
     assert(!sbErr && sb, `익명 sandbox 생성(rpc) 실패: ${sbErr?.message}`);
     console.log(`  ✅ 익명 create_sandbox_trip → ${JSON.stringify(sb)}`);

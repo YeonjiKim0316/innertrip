@@ -45,6 +45,17 @@ innertrip/
 - **지도**: Google Maps JS + BigDataCloud 폴백
 - **로그·분석**: PostHog 셀프호스팅
 
+## Setup (개발자용)
+
+1. Supabase Cloud 프로젝트 생성 (region: Seoul)
+2. `cd scripts && npm install`
+3. `scripts/.env` 작성 — `PROJECT_URL`, `ANON`, `SERVICE_ROLE`, `SUPABASE_DB_URL`(Session pooler 연결 문자열)
+4. `npm run migrate` — 마이그레이션 적용 (`supabase/migrations/*.sql`, `_migrations` 테이블로 추적)
+5. `npm run verify:schema` — 테이블 8개 + 헬퍼 함수 검증
+6. `npm run test:rls` — RLS 격리 시나리오 5개 통과 확인
+
 ## 현재 단계
 
-🚧 Sub-project 1 (인프라) 구현 plan 작성 대기.
+- ✅ **Sub-project 1**: 인프라 + 데이터 모델 (Supabase 서울, 마이그레이션 6개, RLS, 통합테스트 통과 — 2026-07-17)
+- 🚧 **Sub-project 2**: AI 챗 + md 가져오기 → 샘플 trip + 30분 만료 + LP (다음)
+- ⏳ Sub-project 3~7
