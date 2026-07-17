@@ -1,4 +1,4 @@
-const MODELS = ['gemini-3.5-flash', 'gemini-2.0-flash', 'gemini-3.1-flash-lite']; // 무료 티어 쿼터 분리 — 429 시 다음 모델로 폴백
+const MODELS = ['gemini-3.5-flash', 'gemini-2.0-flash', 'gemini-3.1-flash-lite']; // 무료 티어 쿼터 분리 — 429/503 시 다음 모델로 폴백
 
 // 국내 판정: 해외 지명 키워드가 없고 한국 지명이거나 순한글 짧은 지명이면 국내로 본다.
 // ponytail: 키워드 휴리스틱. 오판 시 사용자 편집(SP4)에서 수정 가능.
@@ -75,14 +75,14 @@ export async function callGemini(
         }),
       },
     );
-    if (res.status === 429) continue;
+    if (res.status === 429 || res.status === 503) continue;
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
     const data: any = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') || '';
     if (!text) throw new Error('Gemini 빈 응답');
     return text;
   }
-  throw new Error('Gemini 쿼터 소진: 잠시 후 다시 시도해주세요');
+  throw new Error('Gemini 쿼터/부하 초과: 잠시 후 다시 시도해주세요');
 }
 
 // ── 도구 호출(function calling) 지원 ──────────────────────────────────────
@@ -110,11 +110,11 @@ async function sendOnce(
         }),
       },
     );
-    if (res.status === 429) continue;
+    if (res.status === 429 || res.status === 503) continue;
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
     return res.json();
   }
-  throw new Error('Gemini 쿼터 소진: 잠시 후 다시 시도해주세요');
+  throw new Error('Gemini 쿼터/부하 초과: 잠시 후 다시 시도해주세요');
 }
 
 // function calling 루프. execFn(name, args) => Promise<any>(JSON 직렬화 가능한 결과).

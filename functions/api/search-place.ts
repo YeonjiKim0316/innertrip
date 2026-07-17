@@ -60,9 +60,14 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   if (trip instanceof Response) return trip;
 
   try {
-    const items = trip.is_domestic
-      ? await searchKakao(q, trip.destination || '', env.KAKAO_REST_KEY)
-      : await searchNominatim(q, trip.destination || '');
+    let items: SearchItem[];
+    if (trip.is_domestic) {
+      items = await searchKakao(q, trip.destination || '', env.KAKAO_REST_KEY);
+      // 카카오 쿼터 소진 등으로 0건이면 Nominatim으로 폴백 — 검색이 완전히 죽지 않도록
+      if (!items.length) items = await searchNominatim(q, trip.destination || '');
+    } else {
+      items = await searchNominatim(q, trip.destination || '');
+    }
     return json({ items: items.slice(0, 5) });
   } catch {
     return json({ items: [] });
