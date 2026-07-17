@@ -50,7 +50,8 @@
     <p class="my-6 text-xs text-amber-900/50 text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
   </main>
 
-  <script>
+  <script type="module">
+    import { createTripMap } from './map-adapter.mjs';
     const DAY_COLORS = ['#d97706','#0891b2','#7c3aed','#dc2626','#059669','#db2777','#2563eb'];
     const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -67,7 +68,7 @@
       const { trip, places, budget, checklist } = await r.json();
       render(trip, places, budget, checklist);
       startCountdown(trip.expires_at);
-      initMap(places);
+      initMap(trip, places);
     }
 
     function render(trip, places, budget, checklist) {
@@ -118,31 +119,19 @@
       const iv = setInterval(tick, 1000);
     }
 
-    async function initMap(places) {
-      const pts = places.filter((p) => p.lat != null);
+    async function initMap(trip, places) {
       const note = document.getElementById('map-note');
-      if (!window.ENV || !window.ENV.MAPS_KEY) { note.textContent = '지도 키 미설정 (config.js)'; return; }
+      const pts = places.filter((p) => p.lat != null);
       if (!pts.length) { note.textContent = '좌표가 확인된 장소가 없습니다'; return; }
-      await new Promise((res, rej) => {
-        const s = document.createElement('script');
-        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + window.ENV.MAPS_KEY + '&libraries=marker&v=weekly&loading=async&callback=__gmcb';
-        window.__gmcb = res; s.onerror = rej; document.head.appendChild(s);
-      }).catch(() => { note.textContent = '지도 로드 실패'; });
-      if (!window.google) return;
-      const { Map } = await google.maps.importLibrary('maps');
-      const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker');
-      const map = new Map(document.getElementById('map'), {
-        center: { lat: Number(pts[0].lat), lng: Number(pts[0].lng) }, zoom: 12,
-        mapTypeControl: false, mapId: 'DEMO_MAP_ID',
+      const m = await createTripMap(document.getElementById('map'), {
+        domestic: !!trip.is_domestic,
+        kakaoJsKey: window.ENV?.KAKAO_JS_KEY,
+        googleKey: window.ENV?.MAPS_KEY,
+        dayColor: (day) => DAY_COLORS[((Number(day) || 1) - 1) % DAY_COLORS.length] || '#d97706',
       });
-      const b = new google.maps.LatLngBounds();
-      pts.forEach((p) => {
-        const color = DAY_COLORS[((p.day || 1) - 1) % DAY_COLORS.length];
-        const pin = new PinElement({ background: color, borderColor: '#fff', glyphColor: '#fff', glyphText: String(p.seq || '') });
-        new AdvancedMarkerElement({ map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content: pin.element });
-        b.extend({ lat: Number(p.lat), lng: Number(p.lng) });
-      });
-      if (pts.length > 1) map.fitBounds(b);
+      if (!m) { note.textContent = '지도 키 미설정 (config.js)'; return; }
+      m.setData(pts);
+      m.fit('all');
     }
 
     document.getElementById('btn-pay').onclick = async (e) => {

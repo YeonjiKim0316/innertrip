@@ -142,6 +142,7 @@
   <script type="module">
     import { groupByDay, formatWon, dayMeta, budgetTotal, foodPlaces, placeHasCoords, mapsSearchUrl, escapeHtml as esc } from './render-helpers.mjs';
     import { placeFormToPayload, budgetFormToPayload } from './edit-helpers.mjs';
+    import { createTripMap } from './map-adapter.mjs';
 
     const token = new URLSearchParams(location.search).get('t');
     if (!token) location.href = '/';
@@ -337,65 +338,23 @@
     }
     $('tabs').onclick = (e) => { const b = e.target.closest('.tabbtn'); if (b) showTab(b.dataset.tab); };
 
-    // ── 지도 (Day 색상 핀 + 번호 + 폴리라인 + Day 필터 연동)
-    let map = null, markers = [], polylines = [];
+    // ── 지도 (국내: 카카오 / 해외: 구글 — map-adapter.mjs)
+    let tripMap = null;
     async function initMap() {
-      if (!window.ENV?.MAPS_KEY) { $('map-note').textContent = '지도 키 미설정'; return; }
-      await new Promise((res, rej) => {
-        const s = document.createElement('script');
-        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + window.ENV.MAPS_KEY + '&libraries=marker&v=weekly&loading=async&callback=__gm';
-        window.__gm = res; s.onerror = rej; document.head.appendChild(s);
-      }).catch(() => { $('map-note').textContent = '지도 로드 실패'; });
-      if (!window.google) return;
-      const { Map } = await google.maps.importLibrary('maps');
-      map = new Map($('map'), { center: { lat: 37.5, lng: 127 }, zoom: 11, mapTypeControl: false, mapId: 'DEMO_MAP_ID' });
-      window._mapResize = () => { google.maps.event.trigger(map, 'resize'); fit(curDay); };
-      window._mapFit = fit;
-      drawMarkers();
+      tripMap = await createTripMap($('map'), {
+        domestic: !!TRIP.is_domestic,
+        kakaoJsKey: window.ENV?.KAKAO_JS_KEY,
+        googleKey: window.ENV?.MAPS_KEY,
+        dayColor: (day) => dayMeta(day).color,
+      });
+      if (!tripMap) { $('map-note').textContent = '지도 키 미설정 (config.js)'; return; }
+      tripMap.setData(PLACES);
+      tripMap.fit(curDay);
+      window._mapFit = (d) => tripMap && tripMap.fit(d);
+      window._mapResize = () => tripMap && tripMap.fit(curDay);
     }
-    async function drawMarkers() {
-      if (!map || !window.google) return;
-      const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker');
-      markers.forEach((o) => { o.mk.map = null; }); markers = [];
-      const info = new google.maps.InfoWindow();
-      PLACES.filter(placeHasCoords).forEach((p) => {
-        const m = dayMeta(p.day);
-        const pin = new PinElement({ background: p.kind === 'hotel' ? '#DC2626' : m.color, borderColor: '#fff', glyphColor: '#fff', glyphText: String(p.seq || '') });
-        const mk = new AdvancedMarkerElement({ map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content: pin.element });
-        mk.addListener('gmp-click', () => {
-          info.setContent('<b>' + esc(p.name) + '</b><br>' + esc(p.memo || '') + '<br><a target="_blank" href="' + mapsSearchUrl(p.name, TRIP.destination) + '">구글맵</a>');
-          info.open(map, mk);
-        });
-        markers.push({ mk, day: p.day == null ? 'none' : String(p.day) });
-      });
-      fit(curDay);
-    }
-    function fit(d) {
-      if (!map || !window.google) return;
-      polylines.forEach((l) => l.setMap(null)); polylines = [];
-      const b = new google.maps.LatLngBounds(); let any = false;
-      markers.forEach((o) => {
-        const vis = d === 'all' || o.day === String(d);
-        o.mk.map = vis ? map : null;
-        if (vis) { b.extend(o.mk.position); any = true; }
-      });
-      // 일별 순서 폴리라인
-      const byDay = {};
-      PLACES.filter(placeHasCoords).forEach((p) => {
-        const k = p.day == null ? 'none' : String(p.day);
-        if (d !== 'all' && k !== String(d)) return;
-        (byDay[k] = byDay[k] || []).push(p);
-      });
-      for (const [k, pl] of Object.entries(byDay)) {
-        const sorted = pl.slice().sort((a, z) => (Number(a.seq) || 0) - (Number(z.seq) || 0));
-        if (sorted.length < 2) continue;
-        polylines.push(new google.maps.Polyline({
-          path: sorted.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })),
-          geodesic: true, strokeColor: dayMeta(k === 'none' ? null : Number(k)).color,
-          strokeOpacity: 0.75, strokeWeight: 2.5, map,
-        }));
-      }
-      if (any) map.fitBounds(b);
+    function drawMarkers() {
+      if (tripMap) { tripMap.setData(PLACES); tripMap.fit(curDay); }
     }
 
     // ── 날씨 (Open-Meteo: 시간대별 3일 + 일별 7일, Day별 숙소 좌표)

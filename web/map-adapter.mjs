@@ -1,0 +1,213 @@
+// 지도 어댑터 — 국내: 카카오맵 JS / 해외: 구글맵. 통일 인터페이스.
+//   const map = await createTripMap(el, { domestic, kakaoJsKey, googleKey, dayColor });
+//   map.setData(places); map.fit('all' | day);
+// null 반환 = 사용 가능한 키 없음 (호출부가 안내문 표시)
+
+const HOTEL_COLOR = '#DC2626';
+const ok = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+const hasCoords = (p) => ok(p.lat) && ok(p.lng);
+
+function pinColor(p, dayColor) {
+  return p.kind === 'hotel' ? HOTEL_COLOR : dayColor(p.day);
+}
+
+function groupByDaySorted(places, day) {
+  const byDay = {};
+  for (const p of places) {
+    const k = p.day == null ? 'none' : String(p.day);
+    if (day !== 'all' && k !== String(day)) continue;
+    (byDay[k] = byDay[k] || []).push(p);
+  }
+  for (const k of Object.keys(byDay)) {
+    byDay[k].sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0));
+  }
+  return byDay;
+}
+
+// ── 카카오맵 ──────────────────────────────────────────────
+let kakaoLoading = null;
+function loadKakao(jsKey) {
+  if (window.kakao?.maps?.Map) return Promise.resolve();
+  if (kakaoLoading) return kakaoLoading;
+  kakaoLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${jsKey}&autoload=false`;
+    s.onload = () => window.kakao.maps.load(res);
+    s.onerror = rej;
+    document.head.appendChild(s);
+  });
+  return kakaoLoading;
+}
+
+async function createKakaoMap(el, opts) {
+  try { await loadKakao(opts.kakaoJsKey); } catch { return null; }
+  const km = window.kakao.maps;
+  const map = new km.Map(el, { center: new km.LatLng(37.5, 127), level: 7 });
+  let overlays = [];   // { ov, day }
+  let lines = [];
+  let bubble = null;
+  let data = [];
+  let lastDay = 'all';
+
+  function pinDiv(p) {
+    const div = document.createElement('div');
+    div.style.cssText =
+      `width:28px;height:28px;border-radius:50%;background:${pinColor(p, opts.dayColor)};` +
+      'color:#fff;font-weight:bold;font-size:13px;display:flex;align-items:center;justify-content:center;' +
+      'border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer;';
+    div.textContent = p.seq != null && p.seq !== '' ? String(p.seq) : '·';
+    div.onclick = () => {
+      if (bubble) { bubble.setMap(null); bubble = null; return; }
+      const b = document.createElement('div');
+      b.style.cssText = 'background:#fff;padding:6px 10px;border:1px solid #d6d3d1;box-shadow:0 2px 6px rgba(0,0,0,.2);font-size:13px;max-width:220px;';
+      b.innerHTML = '<b></b><br><span style="color:#78716c"></span>';
+      b.querySelector('b').textContent = p.name;
+      b.querySelector('span').textContent = p.memo || '';
+      bubble = new km.CustomOverlay({ position: new km.LatLng(Number(p.lat), Number(p.lng)), content: b, yAnchor: 1.4 });
+      bubble.setMap(map);
+    };
+    return div;
+  }
+
+  function clear() {
+    overlays.forEach((o) => o.ov.setMap(null));
+    lines.forEach((l) => l.setMap(null));
+    if (bubble) bubble.setMap(null);
+    overlays = []; lines = []; bubble = null;
+  }
+
+  function fit(day) {
+    lastDay = day;
+    lines.forEach((l) => l.setMap(null)); lines = [];
+    const b = new km.LatLngBounds();
+    let count = 0, last = null;
+    overlays.forEach((o) => {
+      const vis = day === 'all' || o.day === String(day);
+      o.ov.setMap(vis ? map : null);
+      if (vis) { b.extend(o.ov.getPosition()); count++; last = o.ov.getPosition(); }
+    });
+    const byDay = groupByDaySorted(data.filter(hasCoords), day);
+    for (const [k, pl] of Object.entries(byDay)) {
+      if (pl.length < 2) continue;
+      lines.push(new km.Polyline({
+        path: pl.map((p) => new km.LatLng(Number(p.lat), Number(p.lng))),
+        strokeColor: opts.dayColor(k === 'none' ? null : Number(k)),
+        strokeOpacity: 0.75, strokeWeight: 2.5,
+      }));
+      lines[lines.length - 1].setMap(map);
+    }
+    if (count === 1 && last) { map.setCenter(last); map.setLevel(5); }
+    else if (count > 1) map.setBounds(b);
+  }
+
+  return {
+    setData(places) {
+      data = places || [];
+      clear();
+      for (const p of data.filter(hasCoords)) {
+        const ov = new km.CustomOverlay({
+          position: new km.LatLng(Number(p.lat), Number(p.lng)),
+          content: pinDiv(p), yAnchor: 0.5,
+        });
+        ov.setMap(map);
+        overlays.push({ ov, day: p.day == null ? 'none' : String(p.day) });
+      }
+      fit(lastDay);
+    },
+    fit,
+  };
+}
+
+// ── 구글맵 ──────────────────────────────────────────────
+let googleLoading = null;
+function loadGoogle(key) {
+  if (window.google?.maps) return Promise.resolve();
+  if (googleLoading) return googleLoading;
+  googleLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${key}&libraries=marker&v=weekly&loading=async&callback=__itGmCb`;
+    window.__itGmCb = res;
+    s.onerror = rej;
+    document.head.appendChild(s);
+  });
+  return googleLoading;
+}
+
+async function createGoogleMap(el, opts) {
+  try { await loadGoogle(opts.googleKey); } catch { return null; }
+  if (!window.google?.maps) return null;
+  const { Map } = await google.maps.importLibrary('maps');
+  const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker');
+  const map = new Map(el, { center: { lat: 37.5, lng: 127 }, zoom: 11, mapTypeControl: false, mapId: 'DEMO_MAP_ID' });
+  const info = new google.maps.InfoWindow();
+  let markers = [];   // { mk, day }
+  let lines = [];
+  let data = [];
+  let lastDay = 'all';
+
+  function clear() {
+    markers.forEach((o) => { o.mk.map = null; });
+    lines.forEach((l) => l.setMap(null));
+    markers = []; lines = [];
+  }
+
+  function fit(day) {
+    lastDay = day;
+    lines.forEach((l) => l.setMap(null)); lines = [];
+    const b = new google.maps.LatLngBounds();
+    let count = 0, last = null;
+    markers.forEach((o) => {
+      const vis = day === 'all' || o.day === String(day);
+      o.mk.map = vis ? map : null;
+      if (vis) { b.extend(o.mk.position); count++; last = o.mk.position; }
+    });
+    const byDay = groupByDaySorted(data.filter(hasCoords), day);
+    for (const [k, pl] of Object.entries(byDay)) {
+      if (pl.length < 2) continue;
+      lines.push(new google.maps.Polyline({
+        path: pl.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })),
+        geodesic: true, strokeColor: opts.dayColor(k === 'none' ? null : Number(k)),
+        strokeOpacity: 0.75, strokeWeight: 2.5, map,
+      }));
+    }
+    if (count === 1 && last) { map.setCenter(last); map.setZoom(14); }
+    else if (count > 1) map.fitBounds(b);
+  }
+
+  return {
+    setData(places) {
+      data = places || [];
+      clear();
+      for (const p of data.filter(hasCoords)) {
+        const pin = new PinElement({
+          background: pinColor(p, opts.dayColor), borderColor: '#fff',
+          glyphColor: '#fff', glyphText: p.seq != null ? String(p.seq) : '',
+        });
+        const mk = new AdvancedMarkerElement({
+          map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content: pin.element,
+        });
+        mk.addListener('gmp-click', () => {
+          const b = document.createElement('div');
+          b.innerHTML = '<b></b><br><span></span>';
+          b.querySelector('b').textContent = p.name;
+          b.querySelector('span').textContent = p.memo || '';
+          info.setContent(b);
+          info.open(map, mk);
+        });
+        markers.push({ mk, day: p.day == null ? 'none' : String(p.day) });
+      }
+      fit(lastDay);
+    },
+    fit,
+  };
+}
+
+// ── 진입점 ──────────────────────────────────────────────
+export async function createTripMap(el, opts) {
+  if (opts.domestic && opts.kakaoJsKey) {
+    const m = await createKakaoMap(el, opts);
+    if (m) return m;
+  }
+  if (opts.googleKey) return createGoogleMap(el, opts);
+  return null;
+}
