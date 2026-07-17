@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>InnerTrip — AI 여행 카드</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="ph.js"></script>
   <style>
     body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}
   </style>
@@ -100,6 +102,7 @@
         clearInterval(stageTimer);
         thinking.remove();
         if (!r.ok) { addMsg('❌ ' + (d.error || 'HTTP ' + r.status), 'bot'); if (r.status === 410) TOKEN = null; return; }
+        track('chat_message', { has_trip_md: !!d.tripMd });
         TOKEN = d.token;
         HISTORY.push({ role: 'assistant', content: d.reply });
         const textOnly = d.reply.replace(/```trip-md[\s\S]*?```/g, '').trim();
@@ -162,6 +165,7 @@
           else alert('❌ ' + msg);
           return;
         }
+        track('sample_created', { via: errEl ? 'md_import' : 'ai_chat' });
         location.href = '/preview.html?t=' + d.token;
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = '미리보기 만들기 →'; }

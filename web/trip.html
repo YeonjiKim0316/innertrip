@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="/icon.svg">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
+  <script src="ph.js"></script>
   <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03;font-size:16px}</style>
 </head>
 <body class="bg-amber-50/30">
@@ -276,6 +277,7 @@
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { alert('❌ ' + (d.error || 'HTTP ' + r.status)); return false; }
+      track('edit', { table, action });
       lastJson = ''; await load();  // 즉시 갱신
       return true;
     }
@@ -514,6 +516,7 @@
         const d = await r.json();
         think.remove();
         qaMsg(r.ok ? d.answer : '❌ ' + (d.error || 'HTTP ' + r.status), 'bot');
+        if (r.ok) track('guide_question', { edited: !!d.edited });
         if (r.ok && d.edited) { lastJson = ''; await load(); }
       } catch (e) { think.remove(); qaMsg('❌ ' + e.message, 'bot'); }
       finally { $('qa-send').disabled = false; }

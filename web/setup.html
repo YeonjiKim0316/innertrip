@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>공유 설정 · InnerTrip</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="ph.js"></script>
   <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
 </head>
 <body class="bg-amber-50/30 min-h-screen flex items-center justify-center p-4">
@@ -55,6 +57,7 @@
         navigator.clipboard.writeText('🧳 우리 여행 일정표예요!\n' + url + '\n비밀번호: ' + pw);
         $('copy').textContent = '✅ 복사됨!';
       };
+      track('password_set');
       $('f').classList.add('hidden');
       $('done').classList.remove('hidden');
     };

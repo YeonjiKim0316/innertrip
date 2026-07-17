@@ -4,4 +4,5 @@ window.ENV = {
   KAKAO_JS_KEY: "b7fbfc64116f56e2ebea6b52efd8b513",  // 카카오 JavaScript 키 (플랫폼>Web 도메인 등록됨)
   SUPABASE_URL: "https://zwhizodbofecynhpxumb.supabase.co",   // https://<ref>.supabase.co (공개)
   SUPABASE_ANON: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3aGl6b2Rib2ZlY3luaHB4dW1iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMzA1MjIsImV4cCI6MjA5OTgwNjUyMn0.IBpwqpbWkFY2eDw2Xu-Yi-CwTk764vKfRzqlWdCmdsk",  // anon public key (공개 설계)
+  POSTHOG_KEY: "phc_pKXtBcfaFJp9NnQjfimMeumzzpHvJHyZKNFbfC4MVHa6",  // PostHog (공개 설계)
 };

@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>입장 · InnerTrip</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="ph.js"></script>
   <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
 </head>
 <body class="bg-amber-50/30 min-h-screen flex items-center justify-center p-4">
@@ -43,7 +45,7 @@
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (r.ok) { location.href = '/trip.html?t=' + token; return; }
+      if (r.ok) { track('family_login'); location.href = '/trip.html?t=' + token; return; }
       err.textContent = '❌ ' + (d.error || 'HTTP ' + r.status);
       err.classList.remove('hidden');
     };

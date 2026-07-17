@@ -4,4 +4,5 @@ window.ENV = {
   KAKAO_JS_KEY: "카카오 JavaScript 키 (플랫폼>Web 도메인 등록)",
   SUPABASE_URL: "https://<ref>.supabase.co",
   SUPABASE_ANON: "anon public key",
+  POSTHOG_KEY: "PostHog 프로젝트 공개 키 (phc_...)",
 };
