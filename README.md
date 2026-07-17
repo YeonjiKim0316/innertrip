@@ -41,9 +41,11 @@ innertrip/
 - **DB / Auth / Realtime**: Supabase Postgres
 - **Edge Functions**: Supabase + Cloudflare Workers (혼합)
 - **결제**: 네이버페이 결제 API
-- **AI**: Gemini 3.5 Flash (planner/verifier/budgeter/checker 에이전트 파이프라인)
-- **지오코딩**: 카카오 로컬(국내) → Nominatim(해외/폴백)
-- **지도**: Google Maps JS
+- **AI**: Gemini 3.5 Flash → 2.0-flash → 3.1-flash-lite (429/503 자동 폴백)
+  - 생성 파이프라인: planner → verifier(지오코딩 실존 검증) → optimizer(동선 최적화, 조건부) → budgeter/checker(요청 시)
+  - AI 가이드: function calling 에이전트 — 일정 Q&A + 페이지 편집(도구 9종) + 웹 검색(구글 그라운딩)
+- **지오코딩**: 카카오 로컬(국내) → Nominatim 폴백 · invocation당 fetch 예산 상한(Workers 무료 50 subrequest 대응)
+- **지도**: 국내=카카오맵 JS / 해외=Google Maps (map-adapter.mjs 분기) · 외부 링크도 동일 분기
 - **로그·분석**: PostHog Cloud 무료티어
 
 ## Setup (개발자용)
@@ -67,7 +69,18 @@ innertrip/
 - ✅ **SP4**: 풀 대시보드 — CRUD·지도(폴리라인·Day필터)·AI 가이드·환율/날씨 탭·5초 폴링·PWA
   (Gemini 429 시 2.0-flash → 3.1-flash-lite 폴백)
 - ✅ **SP5**: 만료 purge cron(매시) + 익명 아카이브 + PII 마스킹 — 실측 28건 정리·아카이브 검증
+- ✅ **SP5.5** (알파 피드백 반영, 2026-07-17):
+  - 지도: 국내=카카오맵/해외=구글 분기 (렌더링 + 외부 링크 모두), SW 캐시 network-first 전환
+  - AI 가이드 에이전트화: "체크리스트에 선글라스 추가해줘" → 실제 편집 (프로덕션 검증)
+  - 장소 검색창 (카카오→Nominatim 폴백) + "위치 미확인 · 찾기" 원클릭 좌표 보정
+  - LP: 채팅 내 일정표 표 렌더, 대화 유지 "다시 만들기", 결제 후 비번 설정·공유
+  - optimizer: 일별 동선이 그리디 최적보다 25%+ 낭비일 때만 LLM 재배열
 - 🚧 **SP6**: /admin + PostHog (다음)
-- ⏳ SP7(실결제 + DEV_FREE_PAY 제거) → SP8(B2B)
+- ⏳ SP7(실결제 + DEV_FREE_PAY 제거 + mock-pay 삭제) → SP8(B2B)
 
 **지금 상태 = 결제 빼고 전체 흐름이 도는 지인 알파 가능 단계.**
+
+### 알려진 운영 한도 (무료 티어)
+- Gemini 무료 쿼터: 일일 소진 시 429 → 모델 폴백, 전부 소진 시 안내 후 실패. **결제 활성화 권장**
+- 카카오 REST 일일 쿼터: 소진 시 지오코딩·검색이 Nominatim 폴백 (국내 상호 품질 저하)
+- Workers 무료: invocation당 subrequest 50개 — GeoBudget으로 상한 관리
