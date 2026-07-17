@@ -39,10 +39,14 @@
 
     <!-- 일정·지도 -->
     <section data-sec="plan" class="sec mt-4">
-      <div class="flex justify-between items-center mb-2">
+      <div class="flex justify-between items-center mb-2 gap-2">
         <div id="day-filter" class="flex gap-1 text-xs overflow-x-auto"></div>
-        <button onclick="openEdit('places',{})" class="shrink-0 bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-1.5">➕ 장소</button>
+        <div class="flex shrink-0">
+          <input id="place-q" placeholder="🔎 장소 검색…" class="w-36 sm:w-48 border-2 border-amber-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
+          <button onclick="openEdit('places',{})" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-1.5 whitespace-nowrap">➕ 직접</button>
+        </div>
       </div>
+      <ul id="place-results" class="hidden bg-white border border-amber-200 shadow text-sm mb-2 divide-y divide-amber-100"></ul>
       <div id="itinerary" class="space-y-4"></div>
       <div class="mt-4 bg-white p-4 shadow">
         <h2 class="font-black text-lg mb-2">🗺 지도</h2>
@@ -129,7 +133,7 @@
         <button id="qa-close" class="text-white/80 hover:text-white text-xl leading-none">×</button>
       </div>
       <div id="qa-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-sm bg-amber-50/50">
-        <div class="bg-white px-3 py-2 shadow-sm inline-block">일정에 대해 물어보세요!<br><span class="text-xs text-amber-900/50">예: "Day 2 동선 알려줘", "예산 얼마 남았어?"</span></div>
+        <div class="bg-white px-3 py-2 shadow-sm inline-block">일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-amber-900/50">예: "Day 2에 카페 추가해줘", "근처 맛집 검색"</span></div>
       </div>
       <div class="p-2 border-t flex">
         <input id="qa-input" placeholder="질문 입력…" class="flex-1 min-w-0 border-2 border-amber-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
@@ -289,6 +293,37 @@
       if (ck) await crud('checklist', 'update', { id: ck.dataset.ckToggle, done: ck.dataset.done === 'true' });
     });
 
+    // ── 장소 검색 (서버 프록시: 국내 카카오 / 해외 Nominatim)
+    let searchTimer = null;
+    const q = $('place-q'), resUl = $('place-results');
+    q.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const term = q.value.trim();
+      if (term.length < 2) { resUl.classList.add('hidden'); return; }
+      searchTimer = setTimeout(async () => {
+        const r = await fetch('/api/search-place', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, q: term }),
+        });
+        const d = await r.json().catch(() => ({ items: [] }));
+        const items = d.items || [];
+        resUl.innerHTML = items.length ? items.map((it, i) =>
+          '<li class="px-3 py-2 cursor-pointer hover:bg-amber-50" data-i="' + i + '"><b>' + esc(it.name) + '</b><br><span class="text-xs text-amber-900/50">' + esc(it.address || '') + '</span></li>'
+        ).join('') : '<li class="px-3 py-2 text-amber-900/50">결과 없음</li>';
+        resUl._items = items;
+        resUl.classList.remove('hidden');
+      }, 500);
+    });
+    resUl.addEventListener('click', (e) => {
+      const li = e.target.closest('li[data-i]');
+      if (!li) return;
+      const it = (resUl._items || [])[Number(li.dataset.i)];
+      if (!it) return;
+      resUl.classList.add('hidden');
+      q.value = '';
+      openEdit('places', { name: it.name, lat: it.lat, lng: it.lng, kind: 'sight', day: curDay !== 'all' ? Number(curDay) : undefined });
+    });
+
     // ── 편집 모달
     const FIELDS = {
       places: [
@@ -300,7 +335,7 @@
     };
     let editState = null;
     window.openEdit = (table, row) => {
-      editState = { table, id: row.id ?? null };
+      editState = { table, id: row.id ?? null, extra: { lat: row.lat, lng: row.lng } };
       $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + (table === 'places' ? '장소' : '예산');
       $('modal-fields').innerHTML = FIELDS[table].map((f) => {
         const v = row[f.k] == null ? '' : String(row[f.k]);
@@ -322,6 +357,10 @@
       if (editState.id) obj.id = editState.id;
       const payload = editState.table === 'places' ? placeFormToPayload(obj) : budgetFormToPayload(obj);
       if (!payload) { $('modal-err').textContent = '필수 항목을 입력하세요'; $('modal-err').classList.remove('hidden'); return; }
+      if (editState.extra && payload && editState.table === 'places' && !editState.id) {
+        if (editState.extra.lat != null) payload.lat = editState.extra.lat;
+        if (editState.extra.lng != null) payload.lng = editState.extra.lng;
+      }
       const ok = await crud(editState.table, editState.id ? 'update' : 'create', payload);
       if (ok) closeModal();
     };
@@ -458,6 +497,7 @@
         const d = await r.json();
         think.remove();
         qaMsg(r.ok ? d.answer : '❌ ' + (d.error || 'HTTP ' + r.status), 'bot');
+        if (r.ok && d.edited) { lastJson = ''; await load(); }
       } catch (e) { think.remove(); qaMsg('❌ ' + e.message, 'bot'); }
       finally { $('qa-send').disabled = false; }
     }

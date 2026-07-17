@@ -84,3 +84,104 @@ export async function callGemini(
   }
   throw new Error('Gemini 쿼터 소진: 잠시 후 다시 시도해주세요');
 }
+
+// ── 도구 호출(function calling) 지원 ──────────────────────────────────────
+
+export interface GeminiTool { name: string; description: string; parameters: any; } // parameters는 JSON Schema
+
+// generateContent 1회 호출을 MODELS 순회하며 보낸다 (429 폴백 공용 로직 — callGemini와 동일 패턴)
+async function sendOnce(
+  apiKey: string,
+  contents: any[],
+  systemPrompt: string,
+  extra?: Record<string, any>,
+): Promise<any> {
+  for (const model of MODELS) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { temperature: 0.5, maxOutputTokens: 4096 },
+          ...extra,
+        }),
+      },
+    );
+    if (res.status === 429) continue;
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
+    return res.json();
+  }
+  throw new Error('Gemini 쿼터 소진: 잠시 후 다시 시도해주세요');
+}
+
+// function calling 루프. execFn(name, args) => Promise<any>(JSON 직렬화 가능한 결과).
+// 최대 maxTurns 루프 후에도 functionCall만 반환하면 마지막 텍스트 or '작업을 완료했어요' 반환.
+export async function callGeminiAgent(
+  apiKey: string,
+  messages: { role: string; content: string }[],
+  systemPrompt: string,
+  tools: GeminiTool[],
+  execFn: (name: string, args: any) => Promise<any>,
+  maxTurns = 6,
+): Promise<{ text: string; toolCalls: { name: string; args: any }[] }> {
+  const contents: any[] = messages.map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.content }],
+  }));
+  const toolsPayload = {
+    tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })) }],
+  };
+
+  const toolCalls: { name: string; args: any }[] = [];
+  let lastText = '';
+
+  for (let turn = 0; turn < maxTurns; turn++) {
+    const data = await sendOnce(apiKey, contents, systemPrompt, toolsPayload);
+    const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+    const fnCallParts = parts.filter((p) => p.functionCall);
+    const text = parts.filter((p) => p.text).map((p) => p.text).join('');
+    if (text) lastText = text;
+
+    if (!fnCallParts.length) {
+      if (!text) throw new Error('Gemini 빈 응답');
+      return { text, toolCalls };
+    }
+
+    // model 턴(functionCall 포함)을 그대로 히스토리에 기록
+    contents.push({ role: 'model', parts });
+
+    // 각 functionCall 실행 → functionResponse로 응답
+    const responseParts: any[] = [];
+    for (const p of fnCallParts) {
+      const name = p.functionCall.name;
+      const args = p.functionCall.args || {};
+      toolCalls.push({ name, args });
+      let result: any;
+      try {
+        result = await execFn(name, args);
+      } catch (e: any) {
+        result = { ok: false, error: e?.message || String(e) };
+      }
+      responseParts.push({ functionResponse: { name, response: { result } } });
+    }
+    contents.push({ role: 'user', parts: responseParts });
+  }
+
+  return { text: lastText || '작업을 완료했어요', toolCalls };
+}
+
+// 그라운딩(웹 검색) 1회 호출. functionDeclarations 도구와 혼용 불가하므로 별도 함수로 분리.
+export async function callGeminiSearch(apiKey: string, query: string): Promise<string> {
+  const data = await sendOnce(
+    apiKey,
+    [{ role: 'user', parts: [{ text: query }] }],
+    '간결한 한국어로 검색 결과를 요약하고 핵심 출처 도메인을 괄호로 표기하세요.',
+    { tools: [{ google_search: {} }] },
+  );
+  const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') || '';
+  if (!text) throw new Error('Gemini 빈 응답');
+  return text;
+}

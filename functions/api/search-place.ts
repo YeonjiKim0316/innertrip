@@ -1,0 +1,70 @@
+// 장소 검색 — 국내는 카카오 키워드 검색, 해외는 Nominatim. 결과 최대 5건.
+import { json } from '../lib/supa';
+import { requireTripSession, SessEnv } from '../lib/auth';
+
+export interface SearchItem { name: string; address: string; lat: number; lng: number; }
+
+async function searchKakao(q: string, destination: string, kakaoKey: string): Promise<SearchItem[]> {
+  async function run(query: string): Promise<SearchItem[] | null> {
+    try {
+      const r = await fetch(
+        `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=5`,
+        { headers: { Authorization: `KakaoAK ${kakaoKey}` } },
+      );
+      if (!r.ok) return null;
+      const d: any = await r.json();
+      if (d.errorType) return null;
+      const docs: any[] = d.documents || [];
+      if (!docs.length) return null;
+      return docs.map((doc) => ({
+        name: doc.place_name,
+        address: doc.road_address_name || doc.address_name || '',
+        lat: Number(doc.y),
+        lng: Number(doc.x),
+      }));
+    } catch { return null; }
+  }
+
+  const first = await run(`${q} ${destination || ''}`.trim());
+  if (first && first.length) return first;
+  const retry = await run(q);
+  return retry || [];
+}
+
+async function searchNominatim(q: string, destination: string): Promise<SearchItem[]> {
+  try {
+    const r = await fetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(`${q}, ${destination || ''}`.trim())}&format=jsonv2&limit=5&accept-language=ko`,
+      { headers: { 'User-Agent': 'innertrip/0.1' } },
+    );
+    if (!r.ok) return [];
+    const arr: any[] = await r.json();
+    return (arr || []).map((it) => {
+      const parts = String(it.display_name || '').split(',').map((s: string) => s.trim());
+      return {
+        name: parts[0] || it.display_name || '',
+        address: parts.slice(0, 3).join(', '),
+        lat: Number(it.lat),
+        lng: Number(it.lon),
+      };
+    });
+  } catch { return []; }
+}
+
+export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) => {
+  const body: any = await request.json().catch(() => null);
+  const q = String(body?.q || '').trim();
+  if (!q || q.length > 100) return json({ error: '검색어는 1~100자' }, 400);
+
+  const trip = await requireTripSession(request, env, String(body?.token || ''));
+  if (trip instanceof Response) return trip;
+
+  try {
+    const items = trip.is_domestic
+      ? await searchKakao(q, trip.destination || '', env.KAKAO_REST_KEY)
+      : await searchNominatim(q, trip.destination || '');
+    return json({ items: items.slice(0, 5) });
+  } catch {
+    return json({ items: [] });
+  }
+};

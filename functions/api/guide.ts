@@ -1,34 +1,225 @@
-// AI 가이드 — 결제된 trip의 대시보드 챗봇. 일정 데이터를 컨텍스트로 Q&A.
-// planner(일정 생성)와 다른 역할: 이미 있는 일정을 안내한다.
+// AI 가이드 — 결제된 trip의 대시보드 챗봇 겸 도구 호출 에이전트.
+// planner(일정 생성)와 다른 역할: 이미 있는 일정을 안내하고, 요청 시 직접 수정한다.
 import { admin, json } from '../lib/supa';
 import { requireTripSession, SessEnv } from '../lib/auth';
-import { callGemini } from '../lib/gemini';
+import { callGeminiAgent, callGeminiSearch, GeminiTool } from '../lib/gemini';
 import { maskPii } from '../lib/pii';
 
 const DAILY_LIMIT = 30;
 
-function guidePrompt(trip: any, places: any[], budget: any[]): string {
+// /api/data 의 화이트리스트 sanitize와 동일한 방식 — id가 아닌 필드만 이 화이트리스트를 통과시킨다.
+const TABLE_FIELDS: Record<string, string[]> = {
+  places: ['day', 'seq', 'name', 'kind', 'time', 'lat', 'lng', 'memo'],
+  budget: ['item', 'amount', 'memo'],
+  checklist: ['text', 'done'],
+};
+const NUM_FIELDS = new Set(['day', 'seq', 'lat', 'lng', 'amount']);
+const KINDS = ['hotel', 'activity', 'food', 'sight', 'transport', 'etc'];
+
+function sanitizeArgs(table: string, args: any): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const f of TABLE_FIELDS[table]) {
+    if (!(f in (args || {}))) continue;
+    let v = args[f];
+    if (v === '' || v === undefined || v === null) { out[f] = null; continue; }
+    if (NUM_FIELDS.has(f)) {
+      v = Number(String(v).replace(/[^\d.-]/g, ''));
+      if (!Number.isFinite(v)) v = null;
+    } else if (f === 'done') {
+      v = Boolean(v);
+    } else {
+      v = String(v).slice(0, 500);
+    }
+    if (f === 'kind' && v !== null && !KINDS.includes(v)) v = 'etc';
+    out[f] = v;
+  }
+  return out;
+}
+
+const TOOLS: GeminiTool[] = [
+  {
+    name: 'add_place',
+    description: '일정에 새 장소를 추가한다.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '장소명 (필수)' },
+        day: { type: 'number', description: '여행 몇 일차' },
+        seq: { type: 'number', description: '그날 안에서의 순서' },
+        kind: { type: 'string', enum: KINDS },
+        time: { type: 'string', description: 'HH:mm 형식' },
+        memo: { type: 'string' },
+        lat: { type: 'number', description: '위도 — 확실할 때만, 모르면 생략' },
+        lng: { type: 'number', description: '경도 — 확실할 때만, 모르면 생략' },
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'update_place',
+    description: '기존 장소 정보를 수정한다. id는 일정 목록의 [id:...] 표기를 사용한다.',
+    parameters: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '수정할 장소 id (필수)' },
+        name: { type: 'string' },
+        day: { type: 'number' },
+        seq: { type: 'number' },
+        kind: { type: 'string', enum: KINDS },
+        time: { type: 'string' },
+        memo: { type: 'string' },
+        lat: { type: 'number' },
+        lng: { type: 'number' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'delete_place',
+    description: '장소를 일정에서 삭제한다.',
+    parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'add_budget',
+    description: '예산 항목을 추가한다.',
+    parameters: {
+      type: 'object',
+      properties: { item: { type: 'string', description: '항목명 (필수)' }, amount: { type: 'number' }, memo: { type: 'string' } },
+      required: ['item'],
+    },
+  },
+  {
+    name: 'update_budget',
+    description: '예산 항목을 수정한다.',
+    parameters: {
+      type: 'object',
+      properties: { id: { type: 'string' }, item: { type: 'string' }, amount: { type: 'number' }, memo: { type: 'string' } },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'delete_budget',
+    description: '예산 항목을 삭제한다.',
+    parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+  },
+  {
+    name: 'add_checklist',
+    description: '준비물 체크리스트 항목을 추가한다.',
+    parameters: { type: 'object', properties: { text: { type: 'string', description: '항목 내용 (필수)' } }, required: ['text'] },
+  },
+  {
+    name: 'toggle_checklist',
+    description: '체크리스트 항목의 완료 여부를 바꾼다.',
+    parameters: {
+      type: 'object',
+      properties: { id: { type: 'string' }, done: { type: 'boolean' } },
+      required: ['id', 'done'],
+    },
+  },
+  {
+    name: 'web_search',
+    description: '일정에 없는 정보(주변 맛집, 운영시간, 날씨 등)를 웹에서 검색한다.',
+    parameters: { type: 'object', properties: { query: { type: 'string', description: '검색어 (필수)' } }, required: ['query'] },
+  },
+];
+
+function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[]): string {
   const lines = places.map((p) =>
-    `Day${p.day ?? '?'}-${p.seq ?? '?'} [${p.kind}] ${p.name}${p.time ? ' (' + p.time + ')' : ''}${p.memo ? ' — ' + p.memo : ''}`);
-  const budgetLines = budget.map((b) => `${b.item}: ${Number(b.amount).toLocaleString()}원${b.memo ? ' (' + b.memo + ')' : ''}`);
+    `[id:${p.id}] Day${p.day ?? '?'}-${p.seq ?? '?'} [${p.kind}] ${p.name}${p.time ? ' (' + p.time + ')' : ''}${p.memo ? ' — ' + p.memo : ''}`);
+  const budgetLines = budget.map((b) => `[id:${b.id}] ${b.item}: ${Number(b.amount).toLocaleString()}원${b.memo ? ' (' + b.memo + ')' : ''}`);
+  const checklistLines = checklist.map((c) => `[id:${c.id}] ${c.done ? '[x]' : '[ ]'} ${c.text}`);
   const total = budget.reduce((s, b) => s + Number(b.amount || 0), 0);
-  return `당신은 이 여행의 AI 가이드입니다. 아래 확정된 일정 정보로 질문에 답하세요.
+  return `당신은 이 여행의 AI 가이드 겸 편집 에이전트입니다. 아래 확정된 일정 정보로 질문에 답하고, 요청 시 도구로 직접 일정을 수정합니다.
 
 ## 여행 정보
 제목: ${trip.title} / 목적지: ${trip.destination} / 기간: ${trip.start_date} ~ ${trip.end_date}
 
-## 일정
+## 일정 (각 줄 앞 [id:...]는 수정·삭제 시 사용할 id)
 ${lines.join('\n') || '(없음)'}
 
 ## 예산
 ${budgetLines.join('\n') || '(없음)'}
 합계: ${total.toLocaleString()}원
 
+## 체크리스트
+${checklistLines.join('\n') || '(없음)'}
+
 규칙:
 - 일정에 있는 정보를 우선으로, 간결한 한국어로 답하세요
-- 일정에 없는 것(주변 추천 등)을 물으면 일반 지식으로 답하되 "일정 외 정보예요. 방문 전 확인하세요"를 붙이세요
 - 운영시간·가격은 변동될 수 있음을 필요할 때 알리세요
-- 예약·결제는 대신할 수 없습니다`;
+- 예약·결제는 대신할 수 없습니다
+- 사용자가 일정 변경을 요청하면 도구로 직접 수행하세요. 수행 후 무엇을 했는지 한 문장으로 알려주세요.
+- 일정에 없는 정보(주변 맛집, 운영시간, 날씨 등)를 물으면 web_search 도구를 사용하고, 출처 요약과 함께 "방문 전 확인하세요"를 붙이세요.
+- 장소를 추가할 때 좌표를 모르면 lat/lng를 생략하세요 (지어내지 마세요).`;
+}
+
+async function execTool(db: any, trip: any, geminiKey: string, name: string, args: any): Promise<any> {
+  try {
+    switch (name) {
+      case 'add_place': {
+        if (!args?.name) return { ok: false, error: '장소 이름 필요' };
+        const fields = sanitizeArgs('places', args);
+        const { data, error } = await db.from('places').insert({ ...fields, trip_id: trip.id }).select().single();
+        if (error) return { ok: false, error: error.message };
+        return { ok: true, id: data.id };
+      }
+      case 'update_place': {
+        if (!args?.id) return { ok: false, error: 'id 필요' };
+        const fields = sanitizeArgs('places', args);
+        const { error } = await db.from('places').update(fields).eq('id', args.id).eq('trip_id', trip.id);
+        if (error) return { ok: false, error: error.message };
+        return { ok: true };
+      }
+      case 'delete_place': {
+        if (!args?.id) return { ok: false, error: 'id 필요' };
+        const { error } = await db.from('places').delete().eq('id', args.id).eq('trip_id', trip.id);
+        if (error) return { ok: false, error: error.message };
+        return { ok: true };
+      }
+      case 'add_budget': {
+        if (!args?.item) return { ok: false, error: '항목명 필요' };
+        const fields = sanitizeArgs('budget', args);
+        const { data, error } = await db.from('budget').insert({ ...fields, trip_id: trip.id }).select().single();
+        if (error) return { ok: false, error: error.message };
+        return { ok: true, id: data.id };
+      }
+      case 'update_budget': {
+        if (!args?.id) return { ok: false, error: 'id 필요' };
+        const fields = sanitizeArgs('budget', args);
+        const { error } = await db.from('budget').update(fields).eq('id', args.id).eq('trip_id', trip.id);
+        if (error) return { ok: false, error: error.message };
+        return { ok: true };
+      }
+      case 'delete_budget': {
+        if (!args?.id) return { ok: false, error: 'id 필요' };
+        const { error } = await db.from('budget').delete().eq('id', args.id).eq('trip_id', trip.id);
+        if (error) return { ok: false, error: error.message };
+        return { ok: true };
+      }
+      case 'add_checklist': {
+        if (!args?.text) return { ok: false, error: '내용 필요' };
+        const fields = sanitizeArgs('checklist', args);
+        const { data, error } = await db.from('checklist').insert({ ...fields, trip_id: trip.id }).select().single();
+        if (error) return { ok: false, error: error.message };
+        return { ok: true, id: data.id };
+      }
+      case 'toggle_checklist': {
+        if (!args?.id) return { ok: false, error: 'id 필요' };
+        const { error } = await db.from('checklist').update({ done: Boolean(args.done) }).eq('id', args.id).eq('trip_id', trip.id);
+        if (error) return { ok: false, error: error.message };
+        return { ok: true };
+      }
+      case 'web_search': {
+        if (!args?.query) return { ok: false, error: '검색어 필요' };
+        const text = await callGeminiSearch(geminiKey, String(args.query).slice(0, 300));
+        return { result: text };
+      }
+      default:
+        return { ok: false, error: '알 수 없는 도구: ' + name };
+    }
+  } catch (e: any) {
+    return { ok: false, error: e?.message || String(e) };
+  }
 }
 
 export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) => {
@@ -50,19 +241,24 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     return json({ error: `AI 가이드는 하루 ${DAILY_LIMIT}회까지예요. 내일 다시 만나요!` }, 429);
   }
 
-  const [{ data: places }, { data: budget }] = await Promise.all([
+  const [{ data: places }, { data: budget }, { data: checklist }] = await Promise.all([
     db.from('places').select('*').eq('trip_id', trip.id).order('day').order('seq'),
     db.from('budget').select('*').eq('trip_id', trip.id),
+    db.from('checklist').select('*').eq('trip_id', trip.id),
   ]);
 
   let answer: string;
+  let edited = false;
   try {
-    answer = await callGemini(
+    const { text, toolCalls } = await callGeminiAgent(
       env.GEMINI_API_KEY,
       [{ role: 'user', content: question }],
-      guidePrompt(trip, places || [], budget || []),
-      0.5,
+      guidePrompt(trip, places || [], budget || [], checklist || []),
+      TOOLS,
+      (name, args) => execTool(db, trip, env.GEMINI_API_KEY, name, args),
     );
+    answer = text;
+    edited = toolCalls.some((c) => c.name !== 'web_search');
   } catch (e: any) {
     return json({ error: 'AI 응답 실패: ' + e.message }, 502);
   }
@@ -72,5 +268,5 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     { trip_id: trip.id, role: 'assistant', content: answer },
   ]);
 
-  return json({ answer });
+  return json({ answer, edited });
 };
