@@ -5,6 +5,7 @@ import { runPlanner } from './planner';
 import { runVerifier, VerifyReport } from './verifier';
 import { runBudgeter } from './budgeter';
 import { runChecker } from './checker';
+import { runOptimizer } from './optimizer';
 import { detectIntents } from '../lib/intent';
 import { isDomestic } from '../lib/gemini';
 // @ts-ignore - 기존 ESM 파서 (타입 없음)
@@ -43,6 +44,12 @@ export async function runPipeline(
   } catch {
     // 검증 실패해도 일정 자체는 살린다 — 좌표는 sandbox 단계에서 한 번 더 시도된다
   }
+
+  // 동선 최적화 (이슈 있을 때만 LLM 1회)
+  try {
+    const opt = await runOptimizer(geminiKey, md);
+    if (opt.optimized) { md = opt.md; agents.push('optimizer'); }
+  } catch {}
 
   // 3단계(조건부): 사용자가 명시 요청했을 때만
   const intents = detectIntents(messages);

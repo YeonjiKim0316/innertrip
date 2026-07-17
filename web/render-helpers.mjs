@@ -53,6 +53,15 @@ export function mapsSearchUrl(name, destination) {
   return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
 }
 
+// 장소 외부 지도 링크: 국내=카카오맵(좌표 있으면 정확 핀), 해외=구글맵 검색
+export function placeMapUrl(p, domestic, destination) {
+  if (domestic) {
+    if (placeHasCoords(p)) return "https://map.kakao.com/link/map/" + encodeURIComponent(p.name) + "," + Number(p.lat) + "," + Number(p.lng);
+    return "https://map.kakao.com/link/search/" + encodeURIComponent(p.name);
+  }
+  return mapsSearchUrl(p.name, destination);
+}
+
 export function escapeHtml(s) {
   return String(s == null ? "" : s)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")

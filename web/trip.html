@@ -144,7 +144,7 @@
   </div>
 
   <script type="module">
-    import { groupByDay, formatWon, dayMeta, budgetTotal, foodPlaces, placeHasCoords, mapsSearchUrl, escapeHtml as esc } from './render-helpers.mjs';
+    import { groupByDay, formatWon, dayMeta, budgetTotal, foodPlaces, placeHasCoords, mapsSearchUrl, placeMapUrl, escapeHtml as esc } from './render-helpers.mjs';
     import { placeFormToPayload, budgetFormToPayload } from './edit-helpers.mjs';
     import { createTripMap } from './map-adapter.mjs';
 
@@ -193,7 +193,7 @@
           (placeHasCoords(p) ? '' : ' <button class="fix-loc text-xs bg-amber-100 hover:bg-amber-200 px-1 font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>') + '</p>' +
           '<p class="text-sm text-amber-900/60 mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
           '<div class="flex mt-2 text-sm font-bold">' +
-            '<a href="' + mapsSearchUrl(p.name, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-100 hover:bg-sky-200 text-sky-900 py-1.5 border-r border-sky-200">📍 지도</a>' +
+            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-100 hover:bg-sky-200 text-sky-900 py-1.5 border-r border-sky-200">📍 지도</a>' +
             '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-900 py-1.5 border-r border-amber-200">✏️ 편집</button>' +
             '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-stone-100 hover:bg-stone-200 text-stone-800 py-1.5">🗑 삭제</button>' +
           '</div>' +
@@ -235,7 +235,7 @@
       $('food-list').innerHTML = foods.length ? foods.map((p) =>
         '<div class="bg-white p-4 shadow"><p class="font-bold">🍽 ' + esc(p.name) + '</p>' +
         '<p class="text-sm text-amber-900/60 mt-1">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
-        '<a class="text-sky-700 underline text-sm" target="_blank" rel="noopener" href="' + mapsSearchUrl(p.name, TRIP.destination) + '">📍 구글맵</a></div>'
+        '<a class="text-sky-700 underline text-sm" target="_blank" rel="noopener" href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '">📍 지도</a></div>'
       ).join('') : '<p class="text-sm text-amber-900/50">음식(kind=food) 항목이 없어요.</p>';
     }
 
