@@ -2,7 +2,7 @@ import { Env, admin, json } from '../lib/supa';
 // @ts-ignore - 기존 ESM 파서 (타입 없음)
 import { parseTripMd, validateTripMd } from '../lib/trip-md-parser.mjs';
 import { isDomestic } from '../lib/gemini';
-import { geocodeOne } from '../lib/geocode';
+import { geocodeOne, geocodeArea } from '../lib/geocode';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
@@ -37,13 +37,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     lat: num(p.lat), lng: num(p.lng), memo: p.memo || null,
   }));
 
-  // 좌표 없는 곳 최대 5건만 지오코딩 (응답 시간 보호). 나머지는 SP4 배치에서.
-  let geocoded = 0;
-  for (const p of places) {
-    if (p.lat != null || geocoded >= 5) continue;
-    const g = await geocodeOne(p.name, data.trip.destination || '', domestic, env.KAKAO_REST_KEY);
-    if (g) { p.lat = g.lat; p.lng = g.lng; geocoded++; }
-    else warnings.push(`좌표 미확인: ${p.name}`);
+  // 좌표 없는 곳 지오코딩. AI 챗 경로는 verifier가 이미 채웠으므로 대개 여기서 할 일이 없다.
+  // md 직접 입력(B2B) 경로에선 여기가 유일한 지오코딩 지점 → 상한 8건.
+  const dest = data.trip.destination || '';
+  const needGeo = places.filter((p: any) => p.lat == null).slice(0, 8);
+  if (needGeo.length) {
+    const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY);
+    for (const p of needGeo) {
+      const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center);
+      if (g) { p.lat = g.lat; p.lng = g.lng; }
+      else warnings.push(`좌표 미확인: ${p.name}`);
+    }
   }
 
   if (places.length) {

@@ -48,8 +48,13 @@ export function extractTripMd(text: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-// Gemini REST 호출
-export async function callGemini(apiKey: string, messages: { role: string; content: string }[]): Promise<string> {
+// Gemini REST 호출. systemPrompt를 주면 그것을, 없으면 기본 프롬프트를 쓴다.
+export async function callGemini(
+  apiKey: string,
+  messages: { role: string; content: string }[],
+  systemPrompt?: string,
+  temperature = 0.7,
+): Promise<string> {
   const contents = messages.map((m) => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
@@ -60,9 +65,9 @@ export async function callGemini(apiKey: string, messages: { role: string; conte
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
+        systemInstruction: { parts: [{ text: systemPrompt || buildSystemPrompt() }] },
         contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+        generationConfig: { temperature, maxOutputTokens: 4096 },
       }),
     },
   );

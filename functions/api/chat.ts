@@ -1,5 +1,5 @@
 import { Env, admin, json, getLiveTrip } from '../lib/supa';
-import { callGemini, extractTripMd } from '../lib/gemini';
+import { runPipeline } from '../agents/pipeline';
 
 const MAX_USER_MSGS = 15;
 
@@ -35,20 +35,25 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ error: `무료 대화는 ${MAX_USER_MSGS}회까지입니다. 결제 후 계속 이용하세요.`, token }, 429);
   }
 
-  let reply: string;
+  let result;
   try {
-    reply = await callGemini(env.GEMINI_API_KEY, messages);
+    result = await runPipeline(env.GEMINI_API_KEY, env.KAKAO_REST_KEY, messages);
   } catch (e: any) {
     return json({ error: 'AI 응답 실패: ' + e.message, token }, 502);
   }
-  const tripMd = extractTripMd(reply);
 
   // 로그 저장 (마지막 user 메시지 + assistant 응답)
   // PII 마스킹은 SP5(아카이브) 전에 함께 구현 — chat_logs는 trip 만료 시 cascade 삭제됨
   await db.from('chat_logs').insert([
     { trip_id: tripId, role: 'user', content: last.content },
-    { trip_id: tripId, role: 'assistant', content: reply },
+    { trip_id: tripId, role: 'assistant', content: result.reply },
   ]);
 
-  return json({ reply, tripMd, token });
+  return json({
+    reply: result.reply,
+    tripMd: result.tripMd,
+    token,
+    agents: result.agents,
+    verify: result.report,
+  });
 };

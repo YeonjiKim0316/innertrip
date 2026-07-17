@@ -1,0 +1,155 @@
+// verifier — 실존·좌표 검증자.
+// planner가 만든 trip-md의 장소를 지오코딩으로 검증한다.
+// 1차: 지오코딩만 사용 (LLM 0회) — 대부분 여기서 끝난다
+// 2차: 못 찾은 장소만 모아 LLM 1회 재질의
+// 하지 말 것: 못 찾은 장소를 조용히 삭제하지 않는다 (사용자에게 표시)
+import { callGemini } from '../lib/gemini';
+import { geocodeOne, geocodeArea, Coord } from '../lib/geocode';
+
+export interface VerifyReport {
+  total: number;
+  alreadyHad: number;   // md에 좌표가 이미 있던 곳
+  geocoded: number;     // 지오코딩으로 채운 곳
+  replaced: number;     // LLM이 교체한 곳
+  unresolved: string[]; // 끝내 못 찾은 장소명
+  llmCalls: number;
+}
+
+interface PlaceRow {
+  cells: string[];
+  raw: string;
+}
+
+// trip-md의 "## 일정·장소" 표를 행 단위로 다룬다.
+// 파서(trip-md-parser)는 읽기 전용이라, 좌표를 되써넣으려면 원문 표를 직접 편집해야 한다.
+export function parsePlacesTable(md: string): { header: string[]; rows: PlaceRow[]; tableStart: number; tableEnd: number } | null {
+  const lines = md.split(/\r?\n/);
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^##\s+일정[·・.]?\s*장소/.test(lines[i])) { start = i; break; }
+  }
+  if (start < 0) return null;
+
+  let headerIdx = -1;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (lines[i].trim().startsWith('|')) { headerIdx = i; break; }
+    if (/^##\s/.test(lines[i])) return null; // 표 없이 다음 섹션
+  }
+  if (headerIdx < 0) return null;
+
+  const cells = (l: string) => l.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
+  const header = cells(lines[headerIdx]);
+
+  const rows: PlaceRow[] = [];
+  let end = headerIdx;
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l.trim().startsWith('|')) break;
+    end = i;
+    if (/^\s*\|[\s|:-]+\|\s*$/.test(l)) continue; // 구분선
+    rows.push({ cells: cells(l), raw: l });
+  }
+  return { header, rows, tableStart: headerIdx, tableEnd: end };
+}
+
+export function serializeRow(cells: string[]): string {
+  return '| ' + cells.join(' | ') + ' |';
+}
+
+// 표를 새 행들로 교체한 md를 반환
+export function replaceTable(md: string, tableStart: number, tableEnd: number, header: string[], rows: string[][]): string {
+  const lines = md.split(/\r?\n/);
+  const sep = '| ' + header.map(() => '---').join(' | ') + ' |';
+  const newLines = [serializeRow(header), sep, ...rows.map(serializeRow)];
+  return [...lines.slice(0, tableStart), ...newLines, ...lines.slice(tableEnd + 1)].join('\n');
+}
+
+const idx = (header: string[], name: string) => header.indexOf(name);
+
+export async function runVerifier(
+  md: string,
+  destination: string,
+  domestic: boolean,
+  kakaoKey: string,
+  geminiKey: string,
+): Promise<{ md: string; report: VerifyReport }> {
+  const report: VerifyReport = { total: 0, alreadyHad: 0, geocoded: 0, replaced: 0, unresolved: [], llmCalls: 0 };
+  const t = parsePlacesTable(md);
+  if (!t) return { md, report };
+
+  const ni = idx(t.header, '장소'), lai = idx(t.header, '위도'), lni = idx(t.header, '경도'), mi = idx(t.header, '메모');
+  if (ni < 0 || lai < 0 || lni < 0) return { md, report };
+
+  const rows = t.rows.map((r) => [...r.cells]);
+  report.total = rows.length;
+
+  // 목적지 중심을 먼저 잡는다 — 각 장소를 이 반경에서 찾으면 적중률이 크게 오른다
+  const center: Coord | null = await geocodeArea(destination, domestic, kakaoKey);
+
+  // ── 1차: 지오코딩 (LLM 0회). 순차 — Nominatim은 1rps 제한이 있다.
+  const missing: number[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const name = rows[i][ni];
+    if (!name) continue;
+    if (rows[i][lai] && rows[i][lni]) { report.alreadyHad++; continue; }
+    const g = await geocodeOne(name, destination, domestic, kakaoKey, center);
+    if (g) {
+      rows[i][lai] = String(g.lat);
+      rows[i][lni] = String(g.lng);
+      report.geocoded++;
+    } else {
+      missing.push(i);
+    }
+  }
+
+  // ── 2차: 못 찾은 장소만 LLM에 재질의
+  if (missing.length) {
+    const names = missing.map((i) => rows[i][ni]);
+    try {
+      const prompt = `당신은 여행지 장소 검증자입니다. 지도에서 찾지 못한 장소를 실존하는 장소로 교체합니다.
+
+규칙:
+- 각 장소를 "${destination}" 지역에 실제로 있고 지도에서 검색되는 비슷한 성격의 장소로 교체하세요
+- 확실한 대안이 없으면 원래 이름을 그대로 두세요 (지어내지 마세요)
+- 출력은 아래 JSON 배열 형식만. 설명 금지.
+
+[{"old":"원래이름","new":"교체할이름"}]`;
+      const res = await callGemini(
+        geminiKey,
+        [{ role: 'user', content: `못 찾은 장소: ${JSON.stringify(names)}` }],
+        prompt,
+        0.3,
+      );
+      report.llmCalls++;
+      const m = res.match(/\[[\s\S]*\]/);
+      const pairs: { old: string; new: string }[] = m ? JSON.parse(m[0]) : [];
+
+      for (const i of missing) {
+        const orig = rows[i][ni];
+        const hit = pairs.find((p) => p.old === orig && p.new && p.new !== orig);
+        if (!hit) continue;
+        const g = await geocodeOne(hit.new, destination, domestic, kakaoKey, center);
+        if (g) {
+          rows[i][ni] = hit.new;
+          rows[i][lai] = String(g.lat);
+          rows[i][lni] = String(g.lng);
+          if (mi >= 0) rows[i][mi] = (rows[i][mi] ? rows[i][mi] + ' · ' : '') + `${orig} 대신 추천`;
+          report.replaced++;
+        }
+      }
+    } catch (e) {
+      // LLM 실패는 치명적이지 않다 — 좌표 없는 채로 진행
+    }
+
+    // 여전히 좌표 없는 곳: 삭제하지 않고 표시만
+    for (const i of missing) {
+      if (rows[i][lai]) continue;
+      report.unresolved.push(rows[i][ni]);
+      if (mi >= 0 && !/위치 미확인/.test(rows[i][mi] || '')) {
+        rows[i][mi] = (rows[i][mi] ? rows[i][mi] + ' · ' : '') + '위치 미확인';
+      }
+    }
+  }
+
+  return { md: replaceTable(md, t.tableStart, t.tableEnd, t.header, rows), report };
+}

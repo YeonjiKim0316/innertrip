@@ -27,9 +27,12 @@
       <div id="chat-msgs" class="flex-1 overflow-y-auto p-4 space-y-3 text-[15px]">
         <div class="bg-amber-50 px-3 py-2 inline-block">어디로 떠나세요? 예: "7/20-22 양양 커플 여행 일정 추천"</div>
       </div>
-      <div id="chat-preview-bar" class="hidden border-t bg-emerald-50 p-3 flex items-center justify-between">
-        <span class="text-sm font-bold text-emerald-800">✅ 일정이 준비됐어요!</span>
-        <button id="btn-preview" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-4 py-2">미리보기 만들기 →</button>
+      <div id="chat-preview-bar" class="hidden border-t bg-emerald-50 p-3 flex items-center justify-between gap-2">
+        <div>
+          <span class="text-sm font-bold text-emerald-800">✅ 일정이 준비됐어요!</span>
+          <p id="verify-note" class="text-xs text-emerald-700/80"></p>
+        </div>
+        <button id="btn-preview" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-4 py-2 whitespace-nowrap">미리보기 만들기 →</button>
       </div>
       <div class="border-t p-2 flex">
         <input id="chat-input" class="flex-1 min-w-0 border-2 border-amber-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-700" placeholder="메시지 입력…">
@@ -78,7 +81,14 @@
       $('chat-input').value = '';
       addMsg(q, 'user');
       HISTORY.push({ role: 'user', content: q });
-      const thinking = addMsg('…', 'bot');
+      const thinking = addMsg('일정을 설계하고 있어요…', 'bot');
+      // 파이프라인 단계를 대략의 타이밍으로 안내 (서버 스트리밍은 SP4에서)
+      const stages = ['일정을 설계하고 있어요…', '장소가 실제로 있는지 확인하는 중…', '거의 다 됐어요…'];
+      let si = 0;
+      const stageTimer = setInterval(() => {
+        si = Math.min(si + 1, stages.length - 1);
+        thinking.querySelector('div').textContent = stages[si];
+      }, 8000);
       $('chat-send').disabled = true;
       try {
         const r = await fetch('/api/chat', {
@@ -86,14 +96,25 @@
           body: JSON.stringify({ token: TOKEN, messages: HISTORY }),
         });
         const d = await r.json();
+        clearInterval(stageTimer);
         thinking.remove();
         if (!r.ok) { addMsg('❌ ' + (d.error || 'HTTP ' + r.status), 'bot'); return; }
         TOKEN = d.token;
         HISTORY.push({ role: 'assistant', content: d.reply });
         addMsg(d.reply.replace(/```trip-md[\s\S]*?```/g, '📋 (일정표 생성됨)'), 'bot');
-        if (d.tripMd) { LAST_MD = d.tripMd; $('chat-preview-bar').classList.remove('hidden'); }
-      } catch (e) { thinking.remove(); addMsg('❌ 오류: ' + e.message, 'bot'); }
-      finally { $('chat-send').disabled = false; }
+        if (d.tripMd) {
+          LAST_MD = d.tripMd;
+          $('chat-preview-bar').classList.remove('hidden');
+          const v = d.verify;
+          if (v) {
+            const parts = [`장소 ${v.total}곳 중 ${v.alreadyHad + v.geocoded + v.replaced}곳 위치 확인`];
+            if (v.replaced) parts.push(`${v.replaced}곳 대체 추천`);
+            if (v.unresolved && v.unresolved.length) parts.push(`${v.unresolved.length}곳 미확인`);
+            $('verify-note').textContent = '🔍 ' + parts.join(' · ');
+          }
+        }
+      } catch (e) { clearInterval(stageTimer); thinking.remove(); addMsg('❌ 오류: ' + e.message, 'bot'); }
+      finally { clearInterval(stageTimer); $('chat-send').disabled = false; }
     }
     $('chat-send').onclick = send;
     $('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
