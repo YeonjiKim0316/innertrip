@@ -75,8 +75,9 @@ innertrip/
   - 장소 검색창 (카카오→Nominatim 폴백) + "위치 미확인 · 찾기" 원클릭 좌표 보정
   - LP: 채팅 내 일정표 표 렌더, 대화 유지 "다시 만들기", 결제 후 비번 설정·공유
   - optimizer: 일별 동선이 그리디 최적보다 25%+ 낭비일 때만 LLM 재배열
-- 🚧 **SP6**: /admin + PostHog (다음)
-- ⏳ SP7(실결제 + DEV_FREE_PAY 제거 + mock-pay 삭제) → SP8(B2B)
+- ✅ **SP6**: /admin (Supabase Auth role=admin, 지표 6종, trip 검색·연장·삭제·즉시 정리)
+  + PostHog funnel (chat→sample→pay→password→family_login, edit/guide 사용 이벤트)
+- ⏳ SP7(실결제 + DEV_FREE_PAY 제거 + mock-pay 삭제 — 통신판매업 신고·PG 심사 선행) → SP8(B2B)
 
 **지금 상태 = 결제 빼고 전체 흐름이 도는 지인 알파 가능 단계.**
 
