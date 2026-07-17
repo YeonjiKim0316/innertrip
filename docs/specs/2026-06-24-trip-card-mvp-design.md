@@ -444,11 +444,11 @@ archive_places (
 | **1** | 인프라 + 데이터 모델 | — | 1주 | Supabase 프로젝트 설정, 스키마 마이그레이션, RLS 정책, D1 → Postgres 데이터 이전 |
 | **2** | AI 챗 → 샘플 trip + 30분 만료 + LP | 1 | 1.5주 | 랜딩 페이지, Gemini 챗 통합, sandbox trip 생성·30분 cron, 미리보기 UI |
 | **3** | 소셜 로그인 + 네이버페이 + 정식 trip 전환 | 2 | 1.5주 | Google/카카오 OAuth, 결제 Edge Function, 콜백 검증, sandbox → paid 전환, 비번 설정 |
-| **4** | 가족 비번 입장 + 실시간 동기화 + PWA | 3 | 1주 | 비번 입장 폼·세션 쿠키, Supabase Realtime 구독, manifest·service-worker |
+| **4** | 가족 비번 입장 + 실시간 동기화 + PWA + **환율/날씨 탭** | 3 | 1.5주 | 비번 입장 폼·세션 쿠키, Supabase Realtime 구독, manifest·service-worker, 환율 계산기 탭(30일 추이), 날씨 시간대별 탭(3h·7d) |
 | **5** | 만료/삭제 cron + 익명 아카이브 + 운영 메일 | 3 | 1주 | pg_cron, 익명화 함수, archive 테이블, 만료 알림 메일 |
 | **6** | 자체 /admin 풀버전 + PostHog | 1~5 | 2주 | admin 페이지(대시보드·결제·트립·사용자·운영로그), PostHog 셀프호스팅, 이벤트 트래킹 |
 
-**합계: 약 8주 풀타임 MVP**
+**합계: 약 8~8.5주 풀타임 MVP** (환율/날씨 탭 포함)
 
 각 sub-project은 별도 spec → plan → impl → 머지 사이클.
 
@@ -479,6 +479,62 @@ archive_places (
 | 운영비 / 결제 (LLM + Supabase + Maps) | 300원 이하 |
 
 이 수치 미달 시 차별점 재검토 (그룹 협업 강화 or 가격 조정).
+
+---
+
+## 부록 D. 원페이지 대시보드 탭 구성
+
+결제 후 사용자·가족이 보는 원페이지 트립 카드의 상단 탭. 현재 6개.
+
+| 탭 | 아이콘 | 내용 | 데이터 소스 | 상태 |
+|---|---|---|---|---|
+| **일정·지도** | 🗓 | 날짜별 카드 + 지도 폴리라인 + Day 필터 | `places` (Realtime) | 기존 코드 유지 |
+| **맛집** | 🍽 | `places.kind='food'` 필터링 카드 + 구글맵 링크 | `places` | 기존 코드 유지 |
+| **환율** | 💱 | **환율 계산기** (양방향 입력) + 3통화 요약 + 최근 30일 추이 | Frankfurter API | **신규 (sub-project 4)** |
+| **날씨** | 🌦 | **시간대별 예보** (3시간 단위 3일 + 일별 7일) + 지역별 | Open-Meteo API | **신규 (sub-project 4)** |
+| **준비·안전** | 🧳 | 체크리스트 (칸반) + 안전 메모 | `checklist` (Realtime) | 기존 코드 유지 |
+| **예산** | 💰 | 예산 항목 표 + 합계 | `budget` (Realtime) | 기존 코드 유지 |
+
+### D.1 환율 탭 — 상세
+
+**구성 요소:**
+1. **환율 계산기** (상단)
+   - 왼쪽 입력: 금액 + 통화 선택 (KRW/EUR/HUF/CZK 기본, 추후 확대)
+   - 오른쪽 출력: 다른 통화 자동 환산 (실시간)
+   - 양방향 입력 지원
+2. **현재 환율 요약** (중단): 헤더와 동일한 3통화 요약 (100 단위)
+3. **최근 30일 추이** (하단): Frankfurter `/YYYY-MM-DD..YYYY-MM-DD?from=EUR&to=KRW` 이용, sparkline SVG
+
+**기본 통화 결정:**
+- 헤더 우측 요약과 동일한 원칙: 1 EUR / 100 HUF / 100 CZK 기준
+- 사용자가 계산기에서 다른 통화 추가 가능 (Frankfurter 지원 통화 중)
+
+### D.2 날씨 탭 — 상세
+
+**구성 요소:**
+1. **지역 선택** (상단): 그날 숙소 지역 자동, 사용자가 다른 day 선택 가능
+2. **오늘·내일·모레 3시간 단위 예보** (중단): 시간·온도·강수확률·이모지
+3. **일별 7일 예보** (하단): 최저/최고 온도 + 강수량 + 이모지
+
+**Open-Meteo 파라미터:**
+```
+&hourly=temperature_2m,precipitation_probability,weathercode
+&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weathercode
+&forecast_days=7
+```
+
+**시간대 결정:**
+- Open-Meteo `timezone=auto` 로 목적지 로컬 타임 자동
+- 클라이언트에서 오전/오후/저녁 분류 (Sub-project 5 익명화 함수와 동일 규칙)
+
+### D.3 Sub-project 4 작업량 조정
+
+원래 1주 → **1.5주** (탭 2개 추가로 +0.5주). 총 MVP **8~8.5주**.
+
+세부 작업 추가:
+- 환율 계산기 UI + 30일 추이 sparkline (0.2주)
+- 날씨 시간대별 UI + 7일 예보 (0.2주)
+- 탭 네비게이션에 두 탭 추가 + 아이콘 (0.1주)
 
 ---
 
