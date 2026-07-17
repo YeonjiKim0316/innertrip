@@ -28,6 +28,12 @@
 
 ## 1. 사용자 흐름
 
+### 1.0 진입 경로 2개 (2026-07-17 승인 변경 — B2B md 승격)
+
+LP에 동급 버튼 2개:
+- **"AI로 일정 만들기"** — B2C 기본 경로 (아래 흐름)
+- **"일정표 가져오기(md)"** — B2B 가이드·이미 일정 있는 사용자. trip-md 붙여넣기 → 검증 → 즉시 샘플 대시보드. **LLM 호출 없음 (원가 ~0원)**. 이후 결제·공유 흐름은 동일.
+
 ```
 [LP 방문] (회원가입 X)
     ↓
@@ -233,10 +239,13 @@ archive_places (
 ### 4.2 두 가지 사용 시나리오
 
 **A. 결제 전 — 일정 생성기**
-- 자유 텍스트 입력 → 자동 trip-md 생성
+- 자유 텍스트 입력 → 자동 trip-md 생성 (예: "7/20-22 양양 커플 여행 일정 추천")
 - 기존 `trip-md-parser.mjs` 그대로 활용
-- 좌표는 Google Geocoding으로 자동 보완
+- 좌표 지오코딩: **국내 trip은 카카오 로컬 API 우선, 해외는 Google Geocoding** (2026-07-17 승인 변경 — 국내 1급 지원)
+- AI 프롬프트 국내/국외 분기: 교통 표현(KTX·시외버스 vs 항공), 예산 통화, 환율 탭 표시 여부
+- 국내 trip은 환율 탭 자동 숨김
 - 챗 메시지 N개 이상이면 "결제하고 저장하세요" CTA 표시
+- AI 기본법 고지: "AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요" 상시 표기
 
 **B. 결제 후 — 여행 가이드**
 - 현재 챗봇 위젯 발전형
@@ -311,7 +320,7 @@ archive_places (
 | 일부 Worker (CSP·결제 콜백·cron 트리거) | **Cloudflare Workers** (현재 `_worker.js` 일부 유지) |
 | DB + Auth + Realtime + Edge Functions | **Supabase** (Cloudflare D1 폐기) |
 | 결제 | **네이버페이 결제 API** |
-| 로그·분석 | **PostHog 셀프호스팅** (Cloudflare 위에) |
+| 로그·분석 | **PostHog Cloud 무료티어** (초과 시 셀프호스팅 전환) |
 | Maps·Geocoding | Google Maps JS API (현재 그대로) |
 | Reverse Geocoding 폴백 | BigDataCloud (현재 그대로) |
 | 환율·날씨 | Frankfurter, Open-Meteo (현재 그대로) |
@@ -341,12 +350,11 @@ archive_places (
 
 ---
 
-## 9. 로그·분석 (PostHog 셀프호스팅)
+## 9. 로그·분석 (PostHog Cloud)
 
 ### 9.1 호스팅
-- Cloudflare 위 또는 Hetzner Cloud (한국 사용자 → 한국 리전 가까운 위치 선호)
-- 무료티어 100만 이벤트/월
-- 셀프호스팅 한도 무제한, 운영 부담 ↑
+- **PostHog Cloud 무료티어** (100만 이벤트/월) — 1인 운영 부담 최소화 (2026-07-17 승인 변경)
+- 무료티어 초과 시점에 셀프호스팅(Hetzner 등) 전환 재검토
 
 ### 9.2 핵심 이벤트
 
@@ -446,7 +454,7 @@ archive_places (
 | **3** | 소셜 로그인 + 네이버페이 + 정식 trip 전환 | 2 | 1.5주 | Google/카카오 OAuth, 결제 Edge Function, 콜백 검증, sandbox → paid 전환, 비번 설정 |
 | **4** | 가족 비번 입장 + 실시간 동기화 + PWA + **환율/날씨 탭** | 3 | 1.5주 | 비번 입장 폼·세션 쿠키, Supabase Realtime 구독, manifest·service-worker, 환율 계산기 탭(30일 추이), 날씨 시간대별 탭(3h·7d) |
 | **5** | 만료/삭제 cron + 익명 아카이브 + 운영 메일 | 3 | 1주 | pg_cron, 익명화 함수, archive 테이블, 만료 알림 메일 |
-| **6** | 자체 /admin 풀버전 + PostHog | 1~5 | 2주 | admin 페이지(대시보드·결제·트립·사용자·운영로그), PostHog 셀프호스팅, 이벤트 트래킹 |
+| **6** | 자체 /admin 풀버전 + PostHog | 1~5 | 2주 | admin 페이지(대시보드·결제·트립·사용자·운영로그), PostHog Cloud 연동, 이벤트 트래킹 |
 
 **합계: 약 8~8.5주 풀타임 MVP** (환율/날씨 탭 포함)
 
@@ -561,7 +569,7 @@ archive_places (
 | Google Maps Geocoding·Places | ~$30 (BigDataCloud 폴백으로 절감) |
 | PG 수수료 (2.9% + 30원) | ~$20 (1000건 × 990원 매출 = 99만원의 ~3%) |
 | 도메인·이메일 | $2 |
-| PostHog 셀프호스팅 (Hetzner) | $5 |
+| PostHog Cloud 무료티어 | $0 |
 | **합계** | **~$132/월** |
 | 매출 (1000 × 990원) | **~$700/월** |
 | 마진 | ~$570/월 (81%) |
