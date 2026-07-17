@@ -11,7 +11,9 @@ export function isDomestic(destination: string): boolean {
 }
 
 export function buildSystemPrompt(): string {
-  return `당신은 한국인 여행자를 위한 여행 일정 기획자입니다.
+  const today = new Date().toISOString().slice(0, 10);
+  return `당신은 한국인 여행자를 위한 여행 일정 기획자입니다. 오늘은 ${today}입니다.
+사용자가 연도 없이 날짜를 말하면 오늘 이후의 가장 가까운 해당 날짜로 해석하세요.
 사용자와 대화하며 여행 일정을 만듭니다. 목적지·기간·인원·취향을 파악하면 일정을 제안하세요.
 
 일정이 확정 가능해지면 반드시 아래 형식의 trip-md를 \`\`\`trip-md 코드펜스로 감싸 출력하세요:
@@ -53,7 +55,7 @@ export async function callGemini(apiKey: string, messages: { role: string; conte
     parts: [{ text: m.content }],
   }));
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
