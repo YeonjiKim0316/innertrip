@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InnerTrip for 가이드·여행사</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="ph.js"></script>
+  <style>
+    body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}
+    table{border-collapse:collapse}
+    td,th{vertical-align:top}
+  </style>
+</head>
+<body class="bg-amber-50/30">
+  <main class="max-w-2xl mx-auto p-4 sm:p-8">
+    <header class="bg-amber-500 text-white p-6 sm:p-8 shadow-lg text-center">
+      <p class="text-xs sm:text-sm text-amber-50 font-bold">InnerTrip for 가이드·여행사</p>
+      <h1 class="mt-2 text-2xl sm:text-3xl font-black">종이 일정표를 링크 하나로</h1>
+      <p class="mt-3 text-sm text-amber-50">참가자는 앱 설치·가입 없이 비밀번호만으로 접속합니다</p>
+    </header>
+
+    <section class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="bg-white shadow p-4">
+        <p class="text-amber-700 font-black text-2xl">①</p>
+        <p class="mt-1 font-bold">표준 양식으로 작성</p>
+        <p class="mt-1 text-sm text-amber-900/70">일정표를 trip-md 형식으로 정리합니다.</p>
+      </div>
+      <div class="bg-white shadow p-4">
+        <p class="text-amber-700 font-black text-2xl">②</p>
+        <p class="mt-1 font-bold">붙여넣고 발급</p>
+        <p class="mt-1 text-sm text-amber-900/70">InnerTrip에 붙여넣으면 여행 카드가 즉시 만들어집니다.</p>
+      </div>
+      <div class="bg-white shadow p-4">
+        <p class="text-amber-700 font-black text-2xl">③</p>
+        <p class="mt-1 font-bold">URL+비밀번호 공유</p>
+        <p class="mt-1 text-sm text-amber-900/70">참가자에게 전달하면 끝. 변경사항은 실시간으로 반영됩니다.</p>
+      </div>
+    </section>
+
+    <section class="mt-4 bg-white shadow p-5 sm:p-8">
+      <h2 class="text-lg font-black text-amber-900">trip-md 작성 가이드</h2>
+      <p class="mt-2 text-sm leading-relaxed">
+        trip-md는 마크다운 기반의 표준 일정표 형식입니다. 맨 위 <code class="bg-amber-50 px-1">---</code> 블록에 제목·목적지·기간·인원을 적고,
+        <code class="bg-amber-50 px-1">## 일정·장소</code> 표에 Day별 방문 장소를 순서대로 정리합니다. 그 아래 <code class="bg-amber-50 px-1">## 준비물</code>과
+        <code class="bg-amber-50 px-1">## 안전·메모</code>는 선택 사항입니다.
+      </p>
+      <p class="mt-2 text-sm leading-relaxed">
+        <span class="font-bold">위도·경도는 비워도 됩니다</span> — 장소명으로 자동 검색되어 채워집니다.
+        <span class="font-bold">종류(kind)</span>는 다음 중 하나를 씁니다: <code class="bg-amber-50 px-1">hotel</code>(숙소), <code class="bg-amber-50 px-1">activity</code>(체험), <code class="bg-amber-50 px-1">food</code>(식사), <code class="bg-amber-50 px-1">sight</code>(관광), <code class="bg-amber-50 px-1">transport</code>(이동), <code class="bg-amber-50 px-1">etc</code>(기타).
+      </p>
+
+      <div class="mt-4 relative">
+        <button id="copy-btn" class="absolute top-2 right-2 bg-amber-950 hover:bg-amber-900 text-white text-xs font-bold px-3 py-1.5">예시 복사</button>
+        <pre id="md-example" class="bg-amber-50 border-2 border-amber-200 p-3 pt-12 text-xs overflow-x-auto whitespace-pre">---
+title: 설악산 단풍 트레킹 (10/24~25)
+destination: 강원도 속초·설악산
+start: 2026-10-24
+end: 2026-10-25
+people: 참가자 18명 + 인솔 2명
+---
+
+## 일정·장소
+| Day | 순서 | 장소 | 종류 | 시간 | 위도 | 경도 | 메모 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 속초고속버스터미널 | transport | 10:30 |  |  | 집결 |
+| 1 | 2 | 설악산 소공원 | sight | 11:30 |  |  | 케이블카 |
+| 1 | 3 | 속초 중앙시장 | food | 17:30 |  |  | 자유 석식 |
+| 1 | 4 | 속초 시내 숙소 | hotel | 19:30 |  |  | 체크인 |
+| 2 | 1 | 비선대 코스 | activity | 08:00 |  |  | 트레킹 3h |
+| 2 | 2 | 속초고속버스터미널 | transport | 15:00 |  |  | 해산 |
+
+## 준비물
+- 등산화, 스틱
+- 방풍 자켓
+
+## 안전·메모
+- 우천 시 트레킹은 낙산사 일정으로 대체</pre>
+      </div>
+    </section>
+
+    <section class="mt-4 bg-white shadow p-5 sm:p-8 text-center">
+      <a id="cta-try" href="/?b2b=1" class="inline-block bg-amber-950 hover:bg-amber-900 text-white font-black text-lg px-8 py-4">지금 만들어보기 →</a>
+      <p class="mt-4 font-bold text-amber-900">파일럿 기간 팀당 무료 · 정식 가격은 문의</p>
+      <a href="mailto:kimyeonji3@gmail.com" class="mt-2 inline-block bg-amber-700 hover:bg-amber-600 text-white font-bold px-6 py-3">문의하기</a>
+    </section>
+
+    <p class="mt-6 text-xs text-amber-900/50 text-center">
+      여행업 등록 등 사업 자격은 이용자 책임입니다 (이용약관 5조).
+    </p>
+
+    <p class="mt-4 text-center">
+      <a class="underline text-amber-900/60 text-sm" href="/">← InnerTrip 홈</a>
+    </p>
+  </main>
+
+  <script>
+    document.getElementById('copy-btn').onclick = async (e) => {
+      const text = document.getElementById('md-example').textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        const btn = e.target;
+        const orig = btn.textContent;
+        btn.textContent = '복사됨!';
+        setTimeout(() => { btn.textContent = orig; }, 1500);
+      } catch (err) {
+        alert('복사에 실패했어요. 직접 선택해 복사해주세요.');
+      }
+    };
+  </script>
+</body>
+</html>
