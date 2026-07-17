@@ -54,7 +54,8 @@
     </p>
   </main>
 
-  <script>
+  <script type="module">
+    import { parseTripMd } from './trip-md-parser.mjs';
     const $ = (id) => document.getElementById(id);
     let TOKEN = null, HISTORY = [], LAST_MD = null;
 
@@ -98,12 +99,14 @@
         const d = await r.json();
         clearInterval(stageTimer);
         thinking.remove();
-        if (!r.ok) { addMsg('❌ ' + (d.error || 'HTTP ' + r.status), 'bot'); return; }
+        if (!r.ok) { addMsg('❌ ' + (d.error || 'HTTP ' + r.status), 'bot'); if (r.status === 410) TOKEN = null; return; }
         TOKEN = d.token;
         HISTORY.push({ role: 'assistant', content: d.reply });
-        addMsg(d.reply.replace(/```trip-md[\s\S]*?```/g, '📋 (일정표 생성됨)'), 'bot');
+        const textOnly = d.reply.replace(/```trip-md[\s\S]*?```/g, '').trim();
+        if (textOnly) addMsg(textOnly, 'bot');
         if (d.tripMd) {
           LAST_MD = d.tripMd;
+          mdBubble(d.tripMd);
           $('chat-preview-bar').classList.remove('hidden');
           const v = d.verify;
           if (v) {
@@ -113,11 +116,36 @@
             $('verify-note').textContent = '🔍 ' + parts.join(' · ');
           }
         }
+        sessionStorage.setItem('it_lp', JSON.stringify({ TOKEN, HISTORY, LAST_MD }));
       } catch (e) { clearInterval(stageTimer); thinking.remove(); addMsg('❌ 오류: ' + e.message, 'bot'); }
       finally { clearInterval(stageTimer); $('chat-send').disabled = false; }
     }
     $('chat-send').onclick = send;
     $('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+
+    function mdBubble(tripMd) {
+      const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
+      const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      let data;
+      try { data = parseTripMd(tripMd); } catch { return; }
+      const byDay = {};
+      (data.places || []).forEach((p) => { const d = p.day || '?'; (byDay[d] = byDay[d] || []).push(p); });
+      const wrap = document.createElement('div');
+      const inner = document.createElement('div');
+      inner.className = 'bg-white border border-amber-200 shadow-sm px-3 py-2 max-w-[95%] text-sm';
+      inner.innerHTML = '<p class="font-black mb-1">📋 ' + esc(data.trip.title || '일정표') + '</p>' +
+        Object.entries(byDay).map(([d, items]) =>
+          '<p class="font-bold text-amber-700 mt-2">Day ' + esc(d) + '</p>' +
+          '<table class="w-full">' + items.map((p) =>
+            '<tr class="border-b border-amber-50"><td class="pr-1 text-amber-900/50 whitespace-nowrap align-top">' + esc(p.seq || '') + '</td>' +
+            '<td class="pr-1 whitespace-nowrap align-top">' + esc(p.time || '') + '</td>' +
+            '<td>' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) + (p.memo ? ' <span class="text-xs text-amber-900/50">' + esc(p.memo) + '</span>' : '') + '</td></tr>'
+          ).join('') + '</table>'
+        ).join('');
+      wrap.appendChild(inner);
+      document.getElementById('chat-msgs').appendChild(wrap);
+      document.getElementById('chat-msgs').scrollTop = document.getElementById('chat-msgs').scrollHeight;
+    }
 
     async function createPreview(tripMd, errEl, btn) {
       if (!tripMd || !tripMd.trim()) { if (errEl) { errEl.textContent = '❌ 내용이 비어 있어요'; errEl.classList.remove('hidden'); } return; }
@@ -141,6 +169,22 @@
     }
     $('btn-preview').onclick = (e) => createPreview(LAST_MD, null, e.target);
     $('md-submit').onclick = (e) => createPreview($('md-input').value, $('md-error'), e.target);
+
+    if (new URLSearchParams(location.search).get('retry') === '1') {
+      try {
+        const s = JSON.parse(sessionStorage.getItem('it_lp') || 'null');
+        if (s && s.HISTORY?.length) {
+          TOKEN = s.TOKEN; HISTORY = s.HISTORY; LAST_MD = s.LAST_MD;
+          document.getElementById('chat-panel').classList.remove('hidden');
+          for (const m of HISTORY) {
+            if (m.role === 'user') addMsg(m.content, 'user');
+            else addMsg(m.content.replace(/```trip-md[\s\S]*?```/g, '').trim() || '📋 (일정표)', 'bot');
+          }
+          if (LAST_MD) { mdBubble(LAST_MD); document.getElementById('chat-preview-bar').classList.remove('hidden'); }
+          addMsg('무엇을 바꿀까요? 예: "Day 2를 실내 위주로", "숙소를 바닷가 근처로"', 'bot');
+        }
+      } catch {}
+    }
   </script>
 </body>
 </html>

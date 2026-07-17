@@ -26,7 +26,10 @@
 
     <div class="bg-emerald-700 text-white p-4 flex flex-col sm:flex-row items-center justify-between gap-2">
       <p class="text-sm font-bold">이 일정이 마음에 드나요? 990원으로 저장하고 동행자와 함께 편집하세요.</p>
-      <button id="btn-pay" class="bg-white text-emerald-800 font-black px-6 py-2 whitespace-nowrap">990원 결제하기</button>
+      <div class="flex gap-2 shrink-0">
+        <button id="btn-retry" class="bg-white/20 hover:bg-white/30 text-white text-sm font-bold px-4 py-2 whitespace-nowrap">↩ 다시 만들기</button>
+        <button id="btn-pay" class="bg-white text-emerald-800 font-black px-6 py-2 whitespace-nowrap">990원 결제하기</button>
+      </div>
     </div>
 
     <section id="itinerary" class="mt-4 space-y-4"></section>
@@ -151,6 +154,8 @@
         e.target.textContent = '990원 결제하기';
       }
     };
+
+    document.getElementById('btn-retry').onclick = () => { location.href = '/?retry=1'; };
 
     boot();
   </script>

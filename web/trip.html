@@ -154,6 +154,7 @@
     const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
     let TRIP = {}, PLACES = [], BUDGET = [], CHECKLIST = [], curDay = 'all', curTab = 'plan';
     let lastJson = '';
+    let fixTargetId = null;
 
     // ── 데이터 로드 + 5초 폴링 (ponytail: Realtime 대신 폴링 — 동행자는 supabase 계정이 없어 RLS 구독 불가. broadcast 전환은 추후)
     async function load(first = false) {
@@ -189,7 +190,7 @@
         '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0" style="background:' + m.color + '">' + esc(p.seq ?? '·') + '</div>' +
         '<div class="flex-1 p-3 min-w-0">' +
           '<p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
-          (placeHasCoords(p) ? '' : ' <span class="text-xs bg-amber-100 px-1 font-bold">📍위치 미확인</span>') + '</p>' +
+          (placeHasCoords(p) ? '' : ' <button class="fix-loc text-xs bg-amber-100 hover:bg-amber-200 px-1 font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>') + '</p>' +
           '<p class="text-sm text-amber-900/60 mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
           '<div class="flex mt-2 text-sm font-bold">' +
             '<a href="' + mapsSearchUrl(p.name, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-100 hover:bg-sky-200 text-sky-900 py-1.5 border-r border-sky-200">📍 지도</a>' +
@@ -291,6 +292,17 @@
       }
       const ck = e.target.closest('[data-ck-toggle]');
       if (ck) await crud('checklist', 'update', { id: ck.dataset.ckToggle, done: ck.dataset.done === 'true' });
+      const fx = e.target.closest('.fix-loc');
+      if (fx) {
+        fixTargetId = fx.dataset.id;
+        showTab('plan');
+        const pq = $('place-q');
+        pq.value = fx.dataset.name;
+        pq.dispatchEvent(new Event('input'));
+        pq.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        pq.focus();
+        return;
+      }
     });
 
     // ── 장소 검색 (서버 프록시: 국내 카카오 / 해외 Nominatim)
@@ -321,6 +333,11 @@
       if (!it) return;
       resUl.classList.add('hidden');
       q.value = '';
+      if (fixTargetId) {
+        const row = PLACES.find((x) => String(x.id) === String(fixTargetId));
+        fixTargetId = null;
+        if (row) { openEdit('places', { ...row, lat: it.lat, lng: it.lng }); return; }
+      }
       openEdit('places', { name: it.name, lat: it.lat, lng: it.lng, kind: 'sight', day: curDay !== 'all' ? Number(curDay) : undefined });
     });
 
@@ -357,7 +374,7 @@
       if (editState.id) obj.id = editState.id;
       const payload = editState.table === 'places' ? placeFormToPayload(obj) : budgetFormToPayload(obj);
       if (!payload) { $('modal-err').textContent = '필수 항목을 입력하세요'; $('modal-err').classList.remove('hidden'); return; }
-      if (editState.extra && payload && editState.table === 'places' && !editState.id) {
+      if (editState.extra && payload && editState.table === 'places') {
         if (editState.extra.lat != null) payload.lat = editState.extra.lat;
         if (editState.extra.lng != null) payload.lng = editState.extra.lng;
       }
