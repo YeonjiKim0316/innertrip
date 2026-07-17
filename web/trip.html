@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>여행 카드 · InnerTrip</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
+</head>
+<body class="bg-amber-50/30">
+  <!-- ponytail: SP3 최소 대시보드(읽기 전용). CRUD·챗봇·Realtime·탭은 SP4에서 교체 -->
+  <main class="max-w-3xl mx-auto p-4 sm:p-6">
+    <header class="bg-amber-500 text-white p-5 shadow-lg">
+      <p class="text-xs text-amber-100/90">🔗 InnerTrip</p>
+      <h1 id="h-title" class="text-2xl sm:text-3xl font-black">불러오는 중…</h1>
+      <p id="h-sub" class="mt-1 text-amber-50 text-sm"></p>
+    </header>
+
+    <div class="bg-amber-100 text-amber-900 p-3 text-sm font-bold flex justify-between items-center">
+      <span>✏️ 편집·AI 가이드는 곧 열려요</span>
+      <button id="share" class="bg-amber-950 text-white px-4 py-1.5">📋 링크 복사</button>
+    </div>
+
+    <section id="itinerary" class="mt-4 space-y-4"></section>
+
+    <section class="mt-4 bg-white p-4 shadow">
+      <h2 class="font-black text-lg mb-2">🗺 지도</h2>
+      <div id="map" class="w-full border" style="height:340px"></div>
+      <p id="map-note" class="text-xs text-amber-900/50 mt-1"></p>
+    </section>
+
+    <section id="budget-sec" class="hidden mt-4 bg-white p-4 shadow">
+      <h2 class="font-black text-lg mb-2">💰 예산</h2>
+      <div id="budget"></div>
+    </section>
+
+    <section id="ck-sec" class="hidden mt-4 bg-white p-4 shadow">
+      <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트</h2>
+      <ul id="checklist" class="text-sm space-y-1"></ul>
+    </section>
+
+    <p class="my-6 text-xs text-amber-900/50 text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
+  </main>
+
+  <script>
+    const DAY_COLORS = ['#d97706','#0891b2','#7c3aed','#dc2626','#059669','#db2777','#2563eb'];
+    const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const token = new URLSearchParams(location.search).get('t');
+
+    document.getElementById('share').onclick = () => {
+      navigator.clipboard.writeText(location.origin + '/t/' + token);
+      document.getElementById('share').textContent = '✅ 복사됨';
+    };
+
+    async function boot() {
+      if (!token) { location.href = '/'; return; }
+      const r = await fetch('/api/trip/' + token);
+      if (r.status === 401) { location.href = '/gate.html?t=' + token; return; }
+      if (!r.ok) {
+        document.getElementById('h-title').textContent = '여행을 찾을 수 없어요';
+        document.getElementById('h-sub').innerHTML = '<a class="underline" href="/">← 새 여행 만들기</a>';
+        return;
+      }
+      const { trip, places, budget, checklist } = await r.json();
+      render(trip, places, budget, checklist);
+      initMap(places);
+    }
+
+    function render(trip, places, budget, checklist) {
+      document.getElementById('h-title').textContent = trip.title || trip.destination || '여행';
+      document.title = (trip.title || '여행 카드') + ' · InnerTrip';
+      const sub = [];
+      if (trip.start_date) sub.push(trip.start_date + (trip.end_date ? ' ~ ' + trip.end_date : ''));
+      if (trip.destination) sub.push('📍 ' + trip.destination);
+      document.getElementById('h-sub').textContent = sub.join(' · ');
+
+      const byDay = {};
+      places.forEach((p) => { const d = p.day ?? 0; (byDay[d] = byDay[d] || []).push(p); });
+      document.getElementById('itinerary').innerHTML = Object.entries(byDay).map(([d, items]) => {
+        const color = DAY_COLORS[(Number(d) - 1) % DAY_COLORS.length] || '#d97706';
+        return '<div><p class="font-black text-xl mb-2" style="color:' + color + '">DAY ' + d + '</p>' +
+          items.map((p) =>
+            '<div class="bg-white shadow border-l-4 flex mb-2" style="border-color:' + color + '">' +
+            '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0" style="background:' + color + '">' + esc(p.seq ?? '·') + '</div>' +
+            '<div class="p-3 min-w-0"><p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) + '</p>' +
+            '<p class="text-sm text-amber-900/60 mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p></div></div>'
+          ).join('') + '</div>';
+      }).join('');
+
+      if (budget.length) {
+        document.getElementById('budget-sec').classList.remove('hidden');
+        const total = budget.reduce((s, b) => s + Number(b.amount || 0), 0);
+        document.getElementById('budget').innerHTML =
+          budget.map((b) => '<div class="flex justify-between text-sm py-1 border-b"><span>' + esc(b.item) + '</span><span class="font-bold">' + Number(b.amount).toLocaleString() + '원</span></div>').join('') +
+          '<div class="flex justify-between font-black pt-2"><span>합계</span><span class="text-emerald-700">' + total.toLocaleString() + '원</span></div>';
+      }
+      if (checklist.length) {
+        document.getElementById('ck-sec').classList.remove('hidden');
+        document.getElementById('checklist').innerHTML = checklist.map((c) => '<li>' + (c.done ? '✅' : '⬜') + ' ' + esc(c.text) + '</li>').join('');
+      }
+    }
+
+    async function initMap(places) {
+      const pts = places.filter((p) => p.lat != null);
+      const note = document.getElementById('map-note');
+      if (!window.ENV || !window.ENV.MAPS_KEY) { note.textContent = '지도 키 미설정'; return; }
+      if (!pts.length) { note.textContent = '좌표가 확인된 장소가 없습니다'; return; }
+      await new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + window.ENV.MAPS_KEY + '&libraries=marker&v=weekly&loading=async&callback=__gmcb';
+        window.__gmcb = res; s.onerror = rej; document.head.appendChild(s);
+      }).catch(() => { note.textContent = '지도 로드 실패'; });
+      if (!window.google) return;
+      const { Map } = await google.maps.importLibrary('maps');
+      const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker');
+      const map = new Map(document.getElementById('map'), {
+        center: { lat: Number(pts[0].lat), lng: Number(pts[0].lng) }, zoom: 12,
+        mapTypeControl: false, mapId: 'DEMO_MAP_ID',
+      });
+      const b = new google.maps.LatLngBounds();
+      pts.forEach((p) => {
+        const color = DAY_COLORS[((p.day || 1) - 1) % DAY_COLORS.length];
+        const pin = new PinElement({ background: color, borderColor: '#fff', glyphColor: '#fff', glyphText: String(p.seq || '') });
+        new AdvancedMarkerElement({ map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content: pin.element });
+        b.extend({ lat: Number(p.lat), lng: Number(p.lng) });
+      });
+      if (pts.length > 1) map.fitBounds(b);
+    }
+
+    boot();
+  </script>
+</body>
+</html>

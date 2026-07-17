@@ -145,8 +145,22 @@
       if (pts.length > 1) map.fitBounds(b);
     }
 
-    document.getElementById('btn-pay').onclick = () => {
-      alert('결제는 곧 오픈됩니다! 조금만 기다려주세요 🙏'); // ponytail: SP3에서 네이버페이로 교체
+    document.getElementById('btn-pay').onclick = async (e) => {
+      // ponytail: 개발용 mock 결제. SP7에서 네이버페이로 교체 + /api/mock-pay 삭제
+      e.target.disabled = true;
+      e.target.textContent = '처리 중…';
+      try {
+        const r = await fetch('/api/mock-pay', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert('❌ ' + (d.error || '결제 준비 중입니다')); return; }
+        location.href = '/setup.html?t=' + token;
+      } finally {
+        e.target.disabled = false;
+        e.target.textContent = '990원 결제하기';
+      }
     };
 
     boot();

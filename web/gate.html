@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>입장 · InnerTrip</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
+</head>
+<body class="bg-amber-50/30 min-h-screen flex items-center justify-center p-4">
+  <main class="w-full max-w-sm">
+    <div class="bg-amber-500 text-white p-6 shadow-lg text-center">
+      <h1 class="text-2xl font-black">🔒 여행 카드 입장</h1>
+      <p class="mt-1 text-sm text-amber-50">공유받은 비밀번호를 입력하세요</p>
+    </div>
+    <form id="f" class="bg-white shadow p-5 space-y-3">
+      <input id="pw" type="password" placeholder="비밀번호" required minlength="4" autofocus
+        class="w-full border-2 border-amber-200 px-3 py-3 text-lg text-center focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <input id="nick" type="text" placeholder="닉네임 (선택 · 편집자 표시용)" maxlength="20"
+        class="w-full border-2 border-amber-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <button type="submit" class="w-full bg-amber-950 hover:bg-amber-900 text-white font-black py-3">입장하기</button>
+      <p id="err" class="hidden text-sm text-red-600 text-center"></p>
+    </form>
+  </main>
+  <script>
+    const token = new URLSearchParams(location.search).get('t');
+    if (!token) location.href = '/';
+    // 익명 세션 ID — 동시 접속자 파악용 (개인정보 아님)
+    let anonId = localStorage.getItem('it_anon');
+    if (!anonId) { anonId = crypto.randomUUID(); localStorage.setItem('it_anon', anonId); }
+
+    document.getElementById('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('err');
+      err.classList.add('hidden');
+      const r = await fetch('/api/trip/enter', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token,
+          password: document.getElementById('pw').value,
+          nickname: document.getElementById('nick').value.trim(),
+          anonId,
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { location.href = '/trip.html?t=' + token; return; }
+      err.textContent = '❌ ' + (d.error || 'HTTP ' + r.status);
+      err.classList.remove('hidden');
+    };
+  </script>
+</body>
+</html>

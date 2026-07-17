@@ -1,11 +1,21 @@
 import { Env, admin, json, getLiveTrip } from '../../lib/supa';
+import { verifySession, getCookie, sessionCookieName } from '../../lib/session';
 
-export const onRequestGet: PagesFunction<Env> = async ({ params, env }) => {
+interface SessEnv extends Env { SESSION_SECRET: string; }
+
+export const onRequestGet: PagesFunction<SessEnv> = async ({ params, env, request }) => {
   const token = String(params.token || '');
   if (!/^[a-z0-9]{8}$/.test(token)) return json({ error: '잘못된 토큰' }, 400);
 
   const trip = await getLiveTrip(env, token);
   if (!trip) return json({ error: '만료되었거나 없는 trip' }, 404);
+
+  // sandbox(미리보기)는 공개, paid는 세션 쿠키 필수
+  if (!trip.is_sandbox) {
+    const sess = getCookie(request, sessionCookieName(token));
+    const valid = await verifySession(env.SESSION_SECRET, sess);
+    if (valid !== token) return json({ error: '입장이 필요해요', needAuth: true }, 401);
+  }
 
   const db = admin(env);
   const [{ data: places }, { data: budget }, { data: checklist }] = await Promise.all([

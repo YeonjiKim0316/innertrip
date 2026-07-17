@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>공유 설정 · InnerTrip</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
+</head>
+<body class="bg-amber-50/30 min-h-screen flex items-center justify-center p-4">
+  <main class="w-full max-w-md">
+    <div class="bg-emerald-700 text-white p-6 shadow-lg text-center">
+      <h1 class="text-2xl font-black">🎉 결제 완료!</h1>
+      <p class="mt-1 text-sm text-emerald-50">동행자와 함께 쓸 비밀번호를 정해주세요</p>
+    </div>
+
+    <form id="f" class="bg-white shadow p-5 space-y-3">
+      <input id="pw" type="password" placeholder="비밀번호 (4자 이상)" required minlength="4" autofocus
+        class="w-full border-2 border-amber-200 px-3 py-3 text-lg text-center focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <input id="pw2" type="password" placeholder="비밀번호 확인" required minlength="4"
+        class="w-full border-2 border-amber-200 px-3 py-3 text-lg text-center focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <button type="submit" class="w-full bg-amber-950 hover:bg-amber-900 text-white font-black py-3">설정하고 시작하기</button>
+      <p id="err" class="hidden text-sm text-red-600 text-center"></p>
+    </form>
+
+    <div id="done" class="hidden bg-white shadow p-5 space-y-3">
+      <p class="font-black text-lg">✅ 준비 끝! 가족·친구에게 공유하세요</p>
+      <div class="bg-amber-50 p-3 text-sm break-all" id="share-url"></div>
+      <button id="copy" class="w-full bg-amber-950 hover:bg-amber-900 text-white font-bold py-3">📋 공유 문구 복사</button>
+      <a id="go" href="#" class="block text-center w-full bg-emerald-700 hover:bg-emerald-600 text-white font-black py-3">대시보드로 이동 →</a>
+      <p class="text-xs text-amber-900/50">비밀번호는 다시 보여드리지 않아요. 카톡 등으로 바로 공유해두세요.</p>
+    </div>
+  </main>
+  <script>
+    const token = new URLSearchParams(location.search).get('t');
+    if (!token) location.href = '/';
+    const $ = (id) => document.getElementById(id);
+
+    $('f').onsubmit = async (e) => {
+      e.preventDefault();
+      const err = $('err');
+      err.classList.add('hidden');
+      const pw = $('pw').value, pw2 = $('pw2').value;
+      if (pw !== pw2) { err.textContent = '❌ 비밀번호가 서로 달라요'; err.classList.remove('hidden'); return; }
+      const r = await fetch('/api/trip/set-password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, password: pw }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { err.textContent = '❌ ' + (d.error || 'HTTP ' + r.status); err.classList.remove('hidden'); return; }
+      const url = location.origin + '/t/' + token;
+      $('share-url').textContent = url + '  ·  비밀번호: ' + pw;
+      $('go').href = '/trip.html?t=' + token;
+      $('copy').onclick = () => {
+        navigator.clipboard.writeText('🧳 우리 여행 일정표예요!\n' + url + '\n비밀번호: ' + pw);
+        $('copy').textContent = '✅ 복사됨!';
+      };
+      $('f').classList.add('hidden');
+      $('done').classList.remove('hidden');
+    };
+  </script>
+</body>
+</html>
