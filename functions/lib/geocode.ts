@@ -3,9 +3,10 @@ export interface Coord { lat: number; lng: number; }
 
 // Cloudflare Workers 무료 플랜은 invocation당 subrequest(fetch) 50개 제한.
 // 지오코딩은 장소 수만큼 fetch가 늘어나므로, 호출 전체에 걸친 fetch 예산을 공유해서 상한을 건다.
-export interface GeoBudget { left: number; }
+export interface GeoBudget { left: number; kakaoDown?: boolean; }
 
 async function kakaoSearch(budget: GeoBudget, query: string, kakaoKey: string, center?: Coord): Promise<Coord | null> {
+  if (budget.kakaoDown) return null;
   if (budget.left <= 0) return null;
   if (!kakaoKey) return null;
   let url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=1`;
@@ -14,8 +15,9 @@ async function kakaoSearch(budget: GeoBudget, query: string, kakaoKey: string, c
   try {
     budget.left--;
     const r = await fetch(url, { headers: { Authorization: `KakaoAK ${kakaoKey}` } });
-    if (!r.ok) return null;
+    if (!r.ok) { budget.kakaoDown = true; return null; }
     const d: any = await r.json();
+    if (d.errorType) { budget.kakaoDown = true; return null; }
     const doc = d.documents?.[0];
     return doc ? { lat: Number(doc.y), lng: Number(doc.x) } : null;
   } catch { return null; }
