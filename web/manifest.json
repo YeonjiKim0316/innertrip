@@ -1,0 +1,12 @@
+{
+  "name": "InnerTrip 여행 카드",
+  "short_name": "InnerTrip",
+  "description": "우리끼리 여행 일정 대시보드",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fffbeb",
+  "theme_color": "#f59e0b",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

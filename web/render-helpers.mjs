@@ -1,0 +1,60 @@
+// 순수 렌더 변환 (브라우저 ESM + node:test 공용)
+function numOr(v, dflt) { const n = Number(v); return Number.isFinite(n) ? n : dflt; }
+
+export function groupByDay(places) {
+  const arr = Array.isArray(places) ? places.slice() : [];
+  const hasDay = (p) => p.day !== null && p.day !== undefined && p.day !== "";
+  const byDay = new Map();
+  for (const p of arr.filter(hasDay)) {
+    const d = Number(p.day);
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(p);
+  }
+  const groups = [...byDay.keys()].sort((a, b) => a - b).map((d) => ({
+    day: d,
+    items: byDay.get(d).slice().sort((x, y) => numOr(x.seq, 1e9) - numOr(y.seq, 1e9))
+  }));
+  const noDay = arr.filter((p) => !hasDay(p));
+  if (noDay.length) groups.push({ day: null, items: noDay });
+  return groups;
+}
+
+export function formatWon(n) {
+  const v = Number(n);
+  return Number.isFinite(v) ? v.toLocaleString("en-US") : "";
+}
+
+const DAY_COLORS = ["#4FC3F7", "#1565C0", "#7C3AED", "#2E7D32", "#EF6C00", "#0097A7", "#C2185B"];
+export function dayMeta(day) {
+  if (day === null || day === undefined || day === "") return { color: "#64748b", label: "기타" };
+  const d = Number(day);
+  if (!Number.isFinite(d)) return { color: "#64748b", label: "기타" };
+  return { color: DAY_COLORS[((d - 1) % DAY_COLORS.length + DAY_COLORS.length) % DAY_COLORS.length], label: "Day " + d };
+}
+
+export function budgetTotal(budget) {
+  if (!Array.isArray(budget)) return 0;
+  return budget.reduce((s, b) => s + (Number.isFinite(Number(b.amount)) ? Number(b.amount) : 0), 0);
+}
+
+export function foodPlaces(places) {
+  return (Array.isArray(places) ? places : []).filter((p) => p.kind === "food");
+}
+
+export function placeHasCoords(p) {
+  if (!p) return false;
+  const { lat, lng } = p;
+  if (lat === null || lat === undefined || lat === "" || lng === null || lng === undefined || lng === "") return false;
+  return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+}
+
+export function mapsSearchUrl(name, destination) {
+  const q = [name, destination].filter(Boolean).join(" ");
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+}
+
+export function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}

@@ -4,132 +4,517 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>여행 카드 · InnerTrip</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#f59e0b">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
-  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
+  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03;font-size:16px}</style>
 </head>
 <body class="bg-amber-50/30">
-  <!-- ponytail: SP3 최소 대시보드(읽기 전용). CRUD·챗봇·Realtime·탭은 SP4에서 교체 -->
-  <main class="max-w-3xl mx-auto p-4 sm:p-6">
+  <main class="max-w-4xl mx-auto p-3 sm:p-6 pb-24">
     <header class="bg-amber-500 text-white p-5 shadow-lg">
-      <p class="text-xs text-amber-100/90">🔗 InnerTrip</p>
-      <h1 id="h-title" class="text-2xl sm:text-3xl font-black">불러오는 중…</h1>
-      <p id="h-sub" class="mt-1 text-amber-50 text-sm"></p>
+      <div class="flex justify-between items-start gap-3">
+        <div class="min-w-0">
+          <p class="text-xs text-amber-100/90">🔗 InnerTrip</p>
+          <h1 id="h-title" class="text-2xl sm:text-3xl font-black">불러오는 중…</h1>
+          <p id="h-sub" class="mt-1 text-amber-50 text-sm"></p>
+        </div>
+        <div class="text-right shrink-0">
+          <button id="share" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-2">📋 링크 복사</button>
+          <p id="online" class="mt-2 text-xs text-amber-100/80"></p>
+        </div>
+      </div>
     </header>
 
-    <div class="bg-amber-100 text-amber-900 p-3 text-sm font-bold flex justify-between items-center">
-      <span>✏️ 편집·AI 가이드는 곧 열려요</span>
-      <button id="share" class="bg-amber-950 text-white px-4 py-1.5">📋 링크 복사</button>
-    </div>
+    <nav id="tabs" class="grid grid-cols-6 text-xs sm:text-sm font-bold text-center">
+      <button data-tab="plan" class="tabbtn py-2.5 border border-amber-200">🗓 일정</button>
+      <button data-tab="food" class="tabbtn py-2.5 border border-amber-200 border-l-0">🍽 맛집</button>
+      <button data-tab="fx" class="tabbtn py-2.5 border border-amber-200 border-l-0">💱 환율</button>
+      <button data-tab="wx" class="tabbtn py-2.5 border border-amber-200 border-l-0">🌦 날씨</button>
+      <button data-tab="prep" class="tabbtn py-2.5 border border-amber-200 border-l-0">🧳 준비</button>
+      <button data-tab="budget" class="tabbtn py-2.5 border border-amber-200 border-l-0">💰 예산</button>
+    </nav>
 
-    <section id="itinerary" class="mt-4 space-y-4"></section>
-
-    <section class="mt-4 bg-white p-4 shadow">
-      <h2 class="font-black text-lg mb-2">🗺 지도</h2>
-      <div id="map" class="w-full border" style="height:340px"></div>
-      <p id="map-note" class="text-xs text-amber-900/50 mt-1"></p>
+    <!-- 일정·지도 -->
+    <section data-sec="plan" class="sec mt-4">
+      <div class="flex justify-between items-center mb-2">
+        <div id="day-filter" class="flex gap-1 text-xs overflow-x-auto"></div>
+        <button onclick="openEdit('places',{})" class="shrink-0 bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-1.5">➕ 장소</button>
+      </div>
+      <div id="itinerary" class="space-y-4"></div>
+      <div class="mt-4 bg-white p-4 shadow">
+        <h2 class="font-black text-lg mb-2">🗺 지도</h2>
+        <div id="map" class="w-full border" style="height:380px"></div>
+        <p id="map-note" class="text-xs text-amber-900/50 mt-1"></p>
+      </div>
     </section>
 
-    <section id="budget-sec" class="hidden mt-4 bg-white p-4 shadow">
-      <h2 class="font-black text-lg mb-2">💰 예산</h2>
-      <div id="budget"></div>
+    <!-- 맛집 -->
+    <section data-sec="food" class="sec hidden mt-4">
+      <div id="food-list" class="grid gap-3 sm:grid-cols-2"></div>
     </section>
 
-    <section id="ck-sec" class="hidden mt-4 bg-white p-4 shadow">
+    <!-- 환율 -->
+    <section data-sec="fx" class="sec hidden mt-4 bg-white p-4 shadow">
+      <h2 class="font-black text-lg mb-1">💱 환율 계산기 <span id="fx-ccy-label" class="text-sm font-normal text-amber-900/60"></span></h2>
+      <div class="grid grid-cols-2 gap-2 items-center mt-3">
+        <div>
+          <input id="fx-local" type="number" value="100" class="w-full border-2 border-amber-200 px-3 py-2 text-lg text-right focus:outline-none focus:ring-2 focus:ring-amber-700">
+          <p id="fx-local-ccy" class="text-xs text-amber-900/60 text-right mt-1">현지 통화</p>
+        </div>
+        <div>
+          <input id="fx-krw" type="number" class="w-full border-2 border-amber-200 px-3 py-2 text-lg text-right focus:outline-none focus:ring-2 focus:ring-amber-700">
+          <p class="text-xs text-amber-900/60 text-right mt-1">KRW (원)</p>
+        </div>
+      </div>
+      <p id="fx-rate" class="mt-3 text-sm text-amber-900/70"></p>
+      <p id="fx-note" class="text-xs text-amber-900/50 mt-1"></p>
+    </section>
+
+    <!-- 날씨 -->
+    <section data-sec="wx" class="sec hidden mt-4 bg-white p-4 shadow">
+      <h2 class="font-black text-lg mb-1">🌦 날씨 <span id="wx-label" class="text-sm font-normal text-amber-900/60"></span></h2>
+      <div id="wx-hourly" class="mt-2 overflow-x-auto whitespace-nowrap text-center text-sm"></div>
+      <div id="wx-daily" class="mt-3 grid grid-cols-7 gap-1 text-center text-xs"></div>
+      <p id="wx-note" class="text-xs text-amber-900/50 mt-2"></p>
+    </section>
+
+    <!-- 준비 -->
+    <section data-sec="prep" class="sec hidden mt-4 bg-white p-4 shadow">
       <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트</h2>
-      <ul id="checklist" class="text-sm space-y-1"></ul>
+      <div class="flex mb-3">
+        <input id="ck-input" placeholder="할 일 입력 후 추가…" class="flex-1 min-w-0 border-2 border-amber-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-700">
+        <button id="ck-add" class="bg-amber-950 hover:bg-amber-900 text-white font-bold px-4">추가</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div class="bg-amber-50 p-3"><p class="text-sm font-bold mb-2">📋 TODO</p><ul id="ck-todo" class="space-y-1.5"></ul></div>
+        <div class="bg-emerald-50 p-3"><p class="text-sm font-bold text-emerald-700 mb-2">✅ DONE</p><ul id="ck-done" class="space-y-1.5"></ul></div>
+      </div>
+    </section>
+
+    <!-- 예산 -->
+    <section data-sec="budget" class="sec hidden mt-4 bg-white p-4 shadow">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="font-black text-lg">💰 예산</h2>
+        <button onclick="openEdit('budget',{})" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-1.5">➕ 항목</button>
+      </div>
+      <div id="budget-table"></div>
     </section>
 
     <p class="my-6 text-xs text-amber-900/50 text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
   </main>
 
-  <script>
-    const DAY_COLORS = ['#d97706','#0891b2','#7c3aed','#dc2626','#059669','#db2777','#2563eb'];
-    const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
-    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  <!-- 편집 모달 -->
+  <div id="modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white shadow p-5 w-full max-w-md max-h-[85vh] overflow-y-auto">
+      <h2 id="modal-title" class="text-lg font-black mb-3">편집</h2>
+      <form id="modal-form" class="space-y-2">
+        <div id="modal-fields"></div>
+        <p id="modal-err" class="hidden text-sm text-red-600"></p>
+        <div class="flex pt-2">
+          <button type="button" id="modal-cancel" class="flex-1 py-2 bg-stone-100 hover:bg-stone-200 font-bold border-r border-stone-300">취소</button>
+          <button type="submit" class="flex-1 py-2 bg-amber-950 hover:bg-amber-900 text-white font-bold">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AI 가이드 챗봇 -->
+  <div class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
+    <div id="qa" class="hidden mb-3 w-[92vw] max-w-sm h-[26rem] bg-white shadow-2xl border border-amber-200 flex flex-col">
+      <div class="bg-amber-500 text-white px-4 py-3 flex justify-between items-center">
+        <p class="font-black text-sm">🤖 AI 가이드</p>
+        <button id="qa-close" class="text-white/80 hover:text-white text-xl leading-none">×</button>
+      </div>
+      <div id="qa-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-sm bg-amber-50/50">
+        <div class="bg-white px-3 py-2 shadow-sm inline-block">일정에 대해 물어보세요!<br><span class="text-xs text-amber-900/50">예: "Day 2 동선 알려줘", "예산 얼마 남았어?"</span></div>
+      </div>
+      <div class="p-2 border-t flex">
+        <input id="qa-input" placeholder="질문 입력…" class="flex-1 min-w-0 border-2 border-amber-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
+        <button id="qa-send" class="bg-amber-950 hover:bg-amber-900 text-white font-bold px-4 text-sm">전송</button>
+      </div>
+    </div>
+    <button id="qa-toggle" class="bg-amber-950 hover:bg-amber-900 text-white w-14 h-14 shadow-xl flex items-center justify-center text-2xl">🤖</button>
+  </div>
+
+  <script type="module">
+    import { groupByDay, formatWon, dayMeta, budgetTotal, foodPlaces, placeHasCoords, mapsSearchUrl, escapeHtml as esc } from './render-helpers.mjs';
+    import { placeFormToPayload, budgetFormToPayload } from './edit-helpers.mjs';
+
     const token = new URLSearchParams(location.search).get('t');
+    if (!token) location.href = '/';
+    const $ = (id) => document.getElementById(id);
+    const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
+    let TRIP = {}, PLACES = [], BUDGET = [], CHECKLIST = [], curDay = 'all', curTab = 'plan';
+    let lastJson = '';
 
-    document.getElementById('share').onclick = () => {
-      navigator.clipboard.writeText(location.origin + '/t/' + token);
-      document.getElementById('share').textContent = '✅ 복사됨';
-    };
-
-    async function boot() {
-      if (!token) { location.href = '/'; return; }
+    // ── 데이터 로드 + 5초 폴링 (ponytail: Realtime 대신 폴링 — 동행자는 supabase 계정이 없어 RLS 구독 불가. broadcast 전환은 추후)
+    async function load(first = false) {
       const r = await fetch('/api/trip/' + token);
       if (r.status === 401) { location.href = '/gate.html?t=' + token; return; }
-      if (!r.ok) {
-        document.getElementById('h-title').textContent = '여행을 찾을 수 없어요';
-        document.getElementById('h-sub').innerHTML = '<a class="underline" href="/">← 새 여행 만들기</a>';
+      if (!r.ok) { if (first) { $('h-title').textContent = '여행을 찾을 수 없어요'; } return; }
+      const text = await r.text();
+      if (text === lastJson) return;   // 변경 없으면 리렌더 생략
+      lastJson = text;
+      const d = JSON.parse(text);
+      TRIP = d.trip; PLACES = d.places; BUDGET = d.budget; CHECKLIST = d.checklist;
+      renderAll(first);
+    }
+    setInterval(load, 5000);
+
+    function renderAll(first) {
+      $('h-title').textContent = TRIP.title || TRIP.destination || '여행';
+      document.title = (TRIP.title || '여행 카드') + ' · InnerTrip';
+      const sub = [];
+      if (TRIP.start_date) sub.push(TRIP.start_date + (TRIP.end_date ? ' ~ ' + TRIP.end_date : ''));
+      if (TRIP.destination) sub.push('📍 ' + TRIP.destination);
+      $('h-sub').textContent = sub.join(' · ');
+      if (TRIP.is_domestic) document.querySelector('[data-tab="fx"]').classList.add('hidden');
+      renderItinerary(); renderDayFilter(); renderFood(); renderBudget(); renderChecklist();
+      drawMarkers();
+      if (first) { showTab('plan'); loadWx(); if (!TRIP.is_domestic) loadFx(); }
+    }
+
+    // ── 일정 카드 (CRUD 버튼 포함)
+    function placeCard(p) {
+      const m = dayMeta(p.day);
+      return '<div class="bg-white shadow border-l-4 flex mb-2" style="border-color:' + m.color + '">' +
+        '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0" style="background:' + m.color + '">' + esc(p.seq ?? '·') + '</div>' +
+        '<div class="flex-1 p-3 min-w-0">' +
+          '<p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
+          (placeHasCoords(p) ? '' : ' <span class="text-xs bg-amber-100 px-1 font-bold">📍위치 미확인</span>') + '</p>' +
+          '<p class="text-sm text-amber-900/60 mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
+          '<div class="flex mt-2 text-sm font-bold">' +
+            '<a href="' + mapsSearchUrl(p.name, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-100 hover:bg-sky-200 text-sky-900 py-1.5 border-r border-sky-200">📍 지도</a>' +
+            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-900 py-1.5 border-r border-amber-200">✏️ 편집</button>' +
+            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-stone-100 hover:bg-stone-200 text-stone-800 py-1.5">🗑 삭제</button>' +
+          '</div>' +
+        '</div></div>';
+    }
+
+    function renderItinerary() {
+      const groups = groupByDay(PLACES);
+      $('itinerary').innerHTML = groups.length ? groups.map((g) => {
+        const m = dayMeta(g.day);
+        return '<div class="dayblock" data-day="' + (g.day ?? 'none') + '">' +
+          '<p class="font-black text-xl mb-2" style="color:' + m.color + '">' + m.label + '</p>' +
+          g.items.map(placeCard).join('') + '</div>';
+      }).join('') : '<p class="text-sm text-amber-900/50">일정이 없어요. ➕ 장소로 추가하세요.</p>';
+      applyDayFilter(curDay);
+    }
+
+    function renderDayFilter() {
+      const days = [...new Set(groupByDay(PLACES).map((g) => g.day))].filter((d) => d != null);
+      $('day-filter').innerHTML = ['all', ...days].map((d) =>
+        '<button data-day="' + d + '" class="daybtn shrink-0 border border-amber-200 px-3 py-1.5 font-bold' +
+        (String(d) === String(curDay) ? ' bg-amber-950 text-white' : ' bg-white') + '">' +
+        (d === 'all' ? '전체' : 'Day ' + d) + '</button>').join('');
+    }
+
+    function applyDayFilter(d) {
+      curDay = d;
+      document.querySelectorAll('.dayblock').forEach((b) =>
+        b.classList.toggle('hidden', !(d === 'all' || b.dataset.day === String(d))));
+      renderDayFilter();
+      if (window._mapFit) window._mapFit(d);
+      loadWx();
+    }
+    $('day-filter').onclick = (e) => { const b = e.target.closest('.daybtn'); if (b) applyDayFilter(b.dataset.day); };
+
+    // ── 맛집
+    function renderFood() {
+      const foods = foodPlaces(PLACES);
+      $('food-list').innerHTML = foods.length ? foods.map((p) =>
+        '<div class="bg-white p-4 shadow"><p class="font-bold">🍽 ' + esc(p.name) + '</p>' +
+        '<p class="text-sm text-amber-900/60 mt-1">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
+        '<a class="text-sky-700 underline text-sm" target="_blank" rel="noopener" href="' + mapsSearchUrl(p.name, TRIP.destination) + '">📍 구글맵</a></div>'
+      ).join('') : '<p class="text-sm text-amber-900/50">음식(kind=food) 항목이 없어요.</p>';
+    }
+
+    // ── 예산
+    function renderBudget() {
+      $('budget-table').innerHTML = BUDGET.length ?
+        '<table class="w-full text-sm"><tbody class="divide-y">' +
+        BUDGET.map((b) => '<tr><td class="py-2">' + esc(b.item) + '</td><td class="font-bold text-right">' + formatWon(b.amount) + '원</td>' +
+          '<td class="text-right whitespace-nowrap pl-2">' +
+          '<button data-edit="budget" data-id="' + b.id + '">✏️</button> ' +
+          '<button data-del="budget" data-id="' + b.id + '">🗑</button></td></tr>').join('') +
+        '</tbody><tfoot><tr class="border-t-2 font-black"><td class="py-2">합계</td><td class="text-right text-emerald-700">' + formatWon(budgetTotal(BUDGET)) + '원</td><td></td></tr></tfoot></table>'
+        : '<p class="text-sm text-amber-900/50">예산 항목이 없어요.</p>';
+    }
+
+    // ── 체크리스트
+    function renderChecklist() {
+      const li = (c) => '<li class="flex items-center gap-2" data-id="' + c.id + '">' +
+        '<button data-ck-toggle="' + c.id + '" data-done="' + (!c.done) + '" class="text-lg">' + (c.done ? '⬅' : '➡') + '</button>' +
+        '<span class="flex-1' + (c.done ? ' line-through text-amber-900/40' : '') + '">' + esc(c.text) + '</span>' +
+        '<button data-del="checklist" data-id="' + c.id + '" class="text-rose-500">✕</button></li>';
+      $('ck-todo').innerHTML = CHECKLIST.filter((c) => !c.done).map(li).join('') || '<li class="text-xs text-amber-900/40">비어 있음</li>';
+      $('ck-done').innerHTML = CHECKLIST.filter((c) => c.done).map(li).join('') || '<li class="text-xs text-amber-900/40">비어 있음</li>';
+    }
+    $('ck-add').onclick = async () => {
+      const t = $('ck-input').value.trim();
+      if (!t) return;
+      $('ck-input').value = '';
+      await crud('checklist', 'create', { text: t });
+    };
+    $('ck-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('ck-add').click(); });
+
+    // ── CRUD 공용
+    async function crud(table, action, fields) {
+      const r = await fetch('/api/data/' + table + '/' + action, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, ...fields }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { alert('❌ ' + (d.error || 'HTTP ' + r.status)); return false; }
+      lastJson = ''; await load();  // 즉시 갱신
+      return true;
+    }
+
+    document.body.addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-del]');
+      if (del) { if (confirm('삭제할까요?')) await crud(del.dataset.del, 'delete', { id: del.dataset.id }); return; }
+      const ed = e.target.closest('[data-edit]');
+      if (ed) {
+        const table = ed.dataset.edit;
+        const row = (table === 'places' ? PLACES : BUDGET).find((x) => String(x.id) === ed.dataset.id);
+        if (row) openEdit(table, row);
         return;
       }
-      const { trip, places, budget, checklist } = await r.json();
-      render(trip, places, budget, checklist);
-      initMap(places);
-    }
+      const ck = e.target.closest('[data-ck-toggle]');
+      if (ck) await crud('checklist', 'update', { id: ck.dataset.ckToggle, done: ck.dataset.done === 'true' });
+    });
 
-    function render(trip, places, budget, checklist) {
-      document.getElementById('h-title').textContent = trip.title || trip.destination || '여행';
-      document.title = (trip.title || '여행 카드') + ' · InnerTrip';
-      const sub = [];
-      if (trip.start_date) sub.push(trip.start_date + (trip.end_date ? ' ~ ' + trip.end_date : ''));
-      if (trip.destination) sub.push('📍 ' + trip.destination);
-      document.getElementById('h-sub').textContent = sub.join(' · ');
-
-      const byDay = {};
-      places.forEach((p) => { const d = p.day ?? 0; (byDay[d] = byDay[d] || []).push(p); });
-      document.getElementById('itinerary').innerHTML = Object.entries(byDay).map(([d, items]) => {
-        const color = DAY_COLORS[(Number(d) - 1) % DAY_COLORS.length] || '#d97706';
-        return '<div><p class="font-black text-xl mb-2" style="color:' + color + '">DAY ' + d + '</p>' +
-          items.map((p) =>
-            '<div class="bg-white shadow border-l-4 flex mb-2" style="border-color:' + color + '">' +
-            '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0" style="background:' + color + '">' + esc(p.seq ?? '·') + '</div>' +
-            '<div class="p-3 min-w-0"><p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) + '</p>' +
-            '<p class="text-sm text-amber-900/60 mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p></div></div>'
-          ).join('') + '</div>';
+    // ── 편집 모달
+    const FIELDS = {
+      places: [
+        { k:'name', label:'이름', req:1 }, { k:'day', label:'Day', type:'number' }, { k:'seq', label:'순서', type:'number' },
+        { k:'kind', label:'종류', type:'select', opts:['hotel','activity','food','sight','transport','etc'] },
+        { k:'time', label:'시간' }, { k:'memo', label:'메모' },
+      ],
+      budget: [{ k:'item', label:'항목', req:1 }, { k:'amount', label:'금액(원)', type:'number' }, { k:'memo', label:'메모' }],
+    };
+    let editState = null;
+    window.openEdit = (table, row) => {
+      editState = { table, id: row.id ?? null };
+      $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + (table === 'places' ? '장소' : '예산');
+      $('modal-fields').innerHTML = FIELDS[table].map((f) => {
+        const v = row[f.k] == null ? '' : String(row[f.k]);
+        let input;
+        if (f.type === 'select') input = '<select name="' + f.k + '" class="w-full border-2 border-amber-200 px-2 py-1.5">' +
+          f.opts.map((o) => '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+        else input = '<input name="' + f.k + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '" class="w-full border-2 border-amber-200 px-2 py-1.5"' + (f.req ? ' required' : '') + (f.type === 'number' ? ' step="any"' : '') + '>';
+        return '<label class="block text-xs text-amber-900/60">' + f.label + input + '</label>';
       }).join('');
+      $('modal-err').classList.add('hidden');
+      $('modal').classList.remove('hidden'); $('modal').classList.add('flex');
+    };
+    const closeModal = () => { $('modal').classList.add('hidden'); $('modal').classList.remove('flex'); };
+    $('modal-cancel').onclick = closeModal;
+    $('modal-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const obj = {};
+      e.target.querySelectorAll('[name]').forEach((el) => { obj[el.name] = el.value; });
+      if (editState.id) obj.id = editState.id;
+      const payload = editState.table === 'places' ? placeFormToPayload(obj) : budgetFormToPayload(obj);
+      if (!payload) { $('modal-err').textContent = '필수 항목을 입력하세요'; $('modal-err').classList.remove('hidden'); return; }
+      const ok = await crud(editState.table, editState.id ? 'update' : 'create', payload);
+      if (ok) closeModal();
+    };
 
-      if (budget.length) {
-        document.getElementById('budget-sec').classList.remove('hidden');
-        const total = budget.reduce((s, b) => s + Number(b.amount || 0), 0);
-        document.getElementById('budget').innerHTML =
-          budget.map((b) => '<div class="flex justify-between text-sm py-1 border-b"><span>' + esc(b.item) + '</span><span class="font-bold">' + Number(b.amount).toLocaleString() + '원</span></div>').join('') +
-          '<div class="flex justify-between font-black pt-2"><span>합계</span><span class="text-emerald-700">' + total.toLocaleString() + '원</span></div>';
-      }
-      if (checklist.length) {
-        document.getElementById('ck-sec').classList.remove('hidden');
-        document.getElementById('checklist').innerHTML = checklist.map((c) => '<li>' + (c.done ? '✅' : '⬜') + ' ' + esc(c.text) + '</li>').join('');
-      }
+    // ── 탭
+    function showTab(name) {
+      curTab = name;
+      document.querySelectorAll('.sec').forEach((s) => s.classList.toggle('hidden', s.dataset.sec !== name));
+      document.querySelectorAll('.tabbtn').forEach((b) => {
+        const on = b.dataset.tab === name;
+        b.classList.toggle('bg-amber-950', on); b.classList.toggle('text-white', on); b.classList.toggle('bg-white', !on);
+      });
+      if (name === 'plan' && window._mapResize) setTimeout(window._mapResize, 60);
     }
+    $('tabs').onclick = (e) => { const b = e.target.closest('.tabbtn'); if (b) showTab(b.dataset.tab); };
 
-    async function initMap(places) {
-      const pts = places.filter((p) => p.lat != null);
-      const note = document.getElementById('map-note');
-      if (!window.ENV || !window.ENV.MAPS_KEY) { note.textContent = '지도 키 미설정'; return; }
-      if (!pts.length) { note.textContent = '좌표가 확인된 장소가 없습니다'; return; }
+    // ── 지도 (Day 색상 핀 + 번호 + 폴리라인 + Day 필터 연동)
+    let map = null, markers = [], polylines = [];
+    async function initMap() {
+      if (!window.ENV?.MAPS_KEY) { $('map-note').textContent = '지도 키 미설정'; return; }
       await new Promise((res, rej) => {
         const s = document.createElement('script');
-        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + window.ENV.MAPS_KEY + '&libraries=marker&v=weekly&loading=async&callback=__gmcb';
-        window.__gmcb = res; s.onerror = rej; document.head.appendChild(s);
-      }).catch(() => { note.textContent = '지도 로드 실패'; });
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + window.ENV.MAPS_KEY + '&libraries=marker&v=weekly&loading=async&callback=__gm';
+        window.__gm = res; s.onerror = rej; document.head.appendChild(s);
+      }).catch(() => { $('map-note').textContent = '지도 로드 실패'; });
       if (!window.google) return;
       const { Map } = await google.maps.importLibrary('maps');
+      map = new Map($('map'), { center: { lat: 37.5, lng: 127 }, zoom: 11, mapTypeControl: false, mapId: 'DEMO_MAP_ID' });
+      window._mapResize = () => { google.maps.event.trigger(map, 'resize'); fit(curDay); };
+      window._mapFit = fit;
+      drawMarkers();
+    }
+    async function drawMarkers() {
+      if (!map || !window.google) return;
       const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary('marker');
-      const map = new Map(document.getElementById('map'), {
-        center: { lat: Number(pts[0].lat), lng: Number(pts[0].lng) }, zoom: 12,
-        mapTypeControl: false, mapId: 'DEMO_MAP_ID',
+      markers.forEach((o) => { o.mk.map = null; }); markers = [];
+      const info = new google.maps.InfoWindow();
+      PLACES.filter(placeHasCoords).forEach((p) => {
+        const m = dayMeta(p.day);
+        const pin = new PinElement({ background: p.kind === 'hotel' ? '#DC2626' : m.color, borderColor: '#fff', glyphColor: '#fff', glyphText: String(p.seq || '') });
+        const mk = new AdvancedMarkerElement({ map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content: pin.element });
+        mk.addListener('gmp-click', () => {
+          info.setContent('<b>' + esc(p.name) + '</b><br>' + esc(p.memo || '') + '<br><a target="_blank" href="' + mapsSearchUrl(p.name, TRIP.destination) + '">구글맵</a>');
+          info.open(map, mk);
+        });
+        markers.push({ mk, day: p.day == null ? 'none' : String(p.day) });
       });
-      const b = new google.maps.LatLngBounds();
-      pts.forEach((p) => {
-        const color = DAY_COLORS[((p.day || 1) - 1) % DAY_COLORS.length];
-        const pin = new PinElement({ background: color, borderColor: '#fff', glyphColor: '#fff', glyphText: String(p.seq || '') });
-        new AdvancedMarkerElement({ map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content: pin.element });
-        b.extend({ lat: Number(p.lat), lng: Number(p.lng) });
+      fit(curDay);
+    }
+    function fit(d) {
+      if (!map || !window.google) return;
+      polylines.forEach((l) => l.setMap(null)); polylines = [];
+      const b = new google.maps.LatLngBounds(); let any = false;
+      markers.forEach((o) => {
+        const vis = d === 'all' || o.day === String(d);
+        o.mk.map = vis ? map : null;
+        if (vis) { b.extend(o.mk.position); any = true; }
       });
-      if (pts.length > 1) map.fitBounds(b);
+      // 일별 순서 폴리라인
+      const byDay = {};
+      PLACES.filter(placeHasCoords).forEach((p) => {
+        const k = p.day == null ? 'none' : String(p.day);
+        if (d !== 'all' && k !== String(d)) return;
+        (byDay[k] = byDay[k] || []).push(p);
+      });
+      for (const [k, pl] of Object.entries(byDay)) {
+        const sorted = pl.slice().sort((a, z) => (Number(a.seq) || 0) - (Number(z.seq) || 0));
+        if (sorted.length < 2) continue;
+        polylines.push(new google.maps.Polyline({
+          path: sorted.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })),
+          geodesic: true, strokeColor: dayMeta(k === 'none' ? null : Number(k)).color,
+          strokeOpacity: 0.75, strokeWeight: 2.5, map,
+        }));
+      }
+      if (any) map.fitBounds(b);
     }
 
-    boot();
+    // ── 날씨 (Open-Meteo: 시간대별 3일 + 일별 7일, Day별 숙소 좌표)
+    function wxEmoji(c) { return c === 0 ? '☀️' : c <= 3 ? '🌤' : c <= 48 ? '🌫' : c <= 67 ? '🌧' : c <= 77 ? '❄️' : c <= 82 ? '🌦' : '⛈'; }
+    async function loadWx() {
+      let target;
+      if (curDay !== 'all') {
+        const dp = PLACES.filter((p) => String(p.day) === String(curDay));
+        target = dp.find((p) => p.kind === 'hotel' && placeHasCoords(p)) || dp.find(placeHasCoords);
+      }
+      target = target || PLACES.find((p) => p.kind === 'hotel' && placeHasCoords(p)) || PLACES.find(placeHasCoords);
+      if (!target) { $('wx-note').textContent = '좌표가 있는 장소가 없어요'; return; }
+      try {
+        const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + target.lat + '&longitude=' + target.lng +
+          '&hourly=temperature_2m,precipitation_probability,weathercode&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=7';
+        const d = await (await fetch(u)).json();
+        $('wx-label').textContent = '· ' + target.name + ' 기준' + (curDay !== 'all' ? ' (Day ' + curDay + ')' : '');
+        // 시간대별: 오늘부터 3일, 3시간 간격
+        const h = d.hourly;
+        let hourlyHtml = '';
+        for (let i = 0; i < Math.min(h.time.length, 72); i += 3) {
+          const t = h.time[i];
+          hourlyHtml += '<div class="inline-block px-2 py-1 mx-0.5 bg-amber-50">' +
+            '<div class="text-xs text-amber-900/50">' + t.slice(5, 10) + '</div>' +
+            '<div class="font-bold">' + t.slice(11, 16) + '</div>' +
+            '<div class="text-xl">' + wxEmoji(h.weathercode[i]) + '</div>' +
+            '<div>' + Math.round(h.temperature_2m[i]) + '°</div>' +
+            '<div class="text-xs text-sky-700">' + (h.precipitation_probability[i] ?? 0) + '%</div></div>';
+        }
+        $('wx-hourly').innerHTML = hourlyHtml;
+        $('wx-daily').innerHTML = d.daily.time.map((t, i) =>
+          '<div class="bg-amber-50 py-2"><div class="text-amber-900/50">' + t.slice(5) + '</div>' +
+          '<div class="text-lg">' + wxEmoji(d.daily.weathercode[i]) + '</div>' +
+          '<div class="font-bold">' + Math.round(d.daily.temperature_2m_min[i]) + '/' + Math.round(d.daily.temperature_2m_max[i]) + '°</div></div>').join('');
+        $('wx-note').textContent = '';
+      } catch { $('wx-note').textContent = '날씨를 불러오지 못했어요'; }
+    }
+
+    // ── 환율 (해외만: 목적지 통화 자동 감지 + 양방향 계산기)
+    const COUNTRY_CCY = { JP:'JPY', CN:'CNY', TH:'THB', VN:'VND', PH:'PHP', ID:'IDR', MY:'MYR', SG:'SGD', HK:'HKD', TW:'TWD', US:'USD', GB:'GBP', CA:'CAD', AU:'AUD', NZ:'NZD', IN:'INR', AE:'AED', TR:'TRY', FR:'EUR', DE:'EUR', IT:'EUR', ES:'EUR', NL:'EUR', AT:'EUR', PT:'EUR', GR:'EUR', CH:'CHF', SE:'SEK', NO:'NOK', DK:'DKK', PL:'PLN', CZ:'CZK', HU:'HUF' };
+    let fxRate = null;
+    async function loadFx() {
+      const pt = PLACES.find(placeHasCoords);
+      if (!pt) { $('fx-note').textContent = '좌표가 있는 장소가 없어요'; return; }
+      try {
+        const g = await (await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + pt.lat + '&longitude=' + pt.lng + '&localityLanguage=ko')).json();
+        const ccy = COUNTRY_CCY[(g.countryCode || '').toUpperCase()];
+        if (!ccy) { $('fx-note').textContent = '통화 정보를 찾지 못했어요 (' + (g.countryName || '?') + ')'; return; }
+        let rate = null;
+        try {
+          const f = await (await fetch('https://api.frankfurter.app/latest?from=' + ccy + '&to=KRW')).json();
+          rate = f?.rates?.KRW;
+        } catch {}
+        if (!rate) {
+          const f2 = await (await fetch('https://open.er-api.com/v6/latest/' + ccy)).json();
+          rate = f2?.rates?.KRW;
+        }
+        if (!rate) { $('fx-note').textContent = '환율을 불러오지 못했어요'; return; }
+        fxRate = rate;
+        $('fx-ccy-label').textContent = '(' + (g.countryName || '') + ' · ' + ccy + ')';
+        $('fx-local-ccy').textContent = '현지 통화 (' + ccy + ')';
+        $('fx-rate').textContent = '1 ' + ccy + ' ≈ ' + rate.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '원';
+        calcFx('local');
+      } catch { $('fx-note').textContent = '환율을 불러오지 못했어요'; }
+    }
+    function calcFx(from) {
+      if (!fxRate) return;
+      if (from === 'local') $('fx-krw').value = Math.round(Number($('fx-local').value || 0) * fxRate);
+      else $('fx-local').value = (Number($('fx-krw').value || 0) / fxRate).toFixed(2);
+    }
+    $('fx-local').addEventListener('input', () => calcFx('local'));
+    $('fx-krw').addEventListener('input', () => calcFx('krw'));
+
+    // ── AI 가이드
+    $('qa-toggle').onclick = () => { $('qa').classList.toggle('hidden'); $('qa-input').focus(); };
+    $('qa-close').onclick = () => $('qa').classList.add('hidden');
+    function qaMsg(text, who) {
+      const div = document.createElement('div');
+      div.className = who === 'user' ? 'text-right' : '';
+      const b = document.createElement('div');
+      b.className = who === 'user' ? 'inline-block bg-amber-950 text-white px-3 py-2 max-w-[85%] text-left whitespace-pre-wrap'
+        : 'inline-block bg-white px-3 py-2 shadow-sm max-w-[85%] whitespace-pre-wrap';
+      b.textContent = text;
+      div.appendChild(b);
+      $('qa-msgs').appendChild(div);
+      $('qa-msgs').scrollTop = $('qa-msgs').scrollHeight;
+      return div;
+    }
+    async function qaSend() {
+      const q = $('qa-input').value.trim();
+      if (!q) return;
+      $('qa-input').value = '';
+      qaMsg(q, 'user');
+      const think = qaMsg('…', 'bot');
+      $('qa-send').disabled = true;
+      try {
+        const r = await fetch('/api/guide', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, question: q }),
+        });
+        const d = await r.json();
+        think.remove();
+        qaMsg(r.ok ? d.answer : '❌ ' + (d.error || 'HTTP ' + r.status), 'bot');
+      } catch (e) { think.remove(); qaMsg('❌ ' + e.message, 'bot'); }
+      finally { $('qa-send').disabled = false; }
+    }
+    $('qa-send').onclick = qaSend;
+    $('qa-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') qaSend(); });
+
+    // ── 기타
+    $('share').onclick = () => {
+      navigator.clipboard.writeText(location.origin + '/t/' + token);
+      $('share').textContent = '✅ 복사됨';
+      setTimeout(() => { $('share').textContent = '📋 링크 복사'; }, 1500);
+    };
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    await load(true);
+    initMap();
   </script>
 </body>
 </html>
