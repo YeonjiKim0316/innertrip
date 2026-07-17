@@ -1,3 +1,5 @@
+const MODELS = ['gemini-3.5-flash', 'gemini-2.0-flash']; // 무료 티어 쿼터는 모델별 분리 — 429 시 다음 모델로 폴백
+
 // 국내 판정: 해외 지명 키워드가 없고 한국 지명이거나 순한글 짧은 지명이면 국내로 본다.
 // ponytail: 키워드 휴리스틱. 오판 시 사용자 편집(SP4)에서 수정 가능.
 const KR_HINTS = ['서울','부산','제주','강원','양양','속초','강릉','경주','전주','여수','대구','인천','광주','대전','울산','가평','포항','통영','거제','남해','춘천','평창','단양','안동','목포','군산'];
@@ -59,21 +61,26 @@ export async function callGemini(
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }],
   }));
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt || buildSystemPrompt() }] },
-        contents,
-        generationConfig: { temperature, maxOutputTokens: 4096 },
-      }),
-    },
-  );
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
-  const data: any = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') || '';
-  if (!text) throw new Error('Gemini 빈 응답');
-  return text;
+
+  for (const model of MODELS) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt || buildSystemPrompt() }] },
+          contents,
+          generationConfig: { temperature, maxOutputTokens: 4096 },
+        }),
+      },
+    );
+    if (res.status === 429) continue;
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
+    const data: any = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') || '';
+    if (!text) throw new Error('Gemini 빈 응답');
+    return text;
+  }
+  throw new Error('Gemini 쿼터 소진: 잠시 후 다시 시도해주세요');
 }
