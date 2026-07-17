@@ -41,9 +41,10 @@ innertrip/
 - **DB / Auth / Realtime**: Supabase Postgres
 - **Edge Functions**: Supabase + Cloudflare Workers (혼합)
 - **결제**: 네이버페이 결제 API
-- **AI**: Gemini 2.5 Flash
-- **지도**: Google Maps JS + BigDataCloud 폴백
-- **로그·분석**: PostHog 셀프호스팅
+- **AI**: Gemini 3.5 Flash (planner/verifier/budgeter/checker 에이전트 파이프라인)
+- **지오코딩**: 카카오 로컬(국내) → Nominatim(해외/폴백)
+- **지도**: Google Maps JS
+- **로그·분석**: PostHog Cloud 무료티어
 
 ## Setup (개발자용)
 
@@ -56,6 +57,11 @@ innertrip/
 
 ## 현재 단계
 
-- ✅ **Sub-project 1**: 인프라 + 데이터 모델 (Supabase 서울, 마이그레이션 6개, RLS, 통합테스트 통과 — 2026-07-17)
-- 🚧 **Sub-project 2**: AI 챗 + md 가져오기 → 샘플 trip + 30분 만료 + LP (다음)
-- ⏳ Sub-project 3~7
+배포: https://innertrip.pages.dev (로드맵 v2: `docs/plans/2026-07-17-roadmap-v2-agent.md`)
+
+- ✅ **SP1**: 인프라 + 데이터 모델 (Supabase 서울, 마이그레이션 6개, RLS 통과 — 2026-07-17)
+- ✅ **SP2**: LP + AI 챗/md 입력 + 30분 샘플 + 미리보기 (배포 — 2026-07-17)
+- ✅ **SP2.5**: 에이전트 파이프라인 — planner/verifier + 조건부 budgeter/checker
+  (카카오 로컬 지오코딩: 양양 12/12 좌표 확보, verifier LLM 0회, 13초)
+- 🚧 **SP3**: mock 결제(DEV_FREE_PAY) + 비밀번호 게이트 (다음)
+- ⏳ SP4(대시보드 CRUD·지도·챗봇·Realtime·PWA) → SP5(만료 cron) → SP6(/admin) → SP7(실결제) → SP8(B2B)
