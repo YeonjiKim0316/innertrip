@@ -63,5 +63,10 @@ innertrip/
 - ✅ **SP2**: LP + AI 챗/md 입력 + 30분 샘플 + 미리보기 (배포 — 2026-07-17)
 - ✅ **SP2.5**: 에이전트 파이프라인 — planner/verifier + 조건부 budgeter/checker
   (카카오 로컬 지오코딩: 양양 12/12 좌표 확보, verifier LLM 0회, 13초)
-- 🚧 **SP3**: mock 결제(DEV_FREE_PAY) + 비밀번호 게이트 (다음)
-- ⏳ SP4(대시보드 CRUD·지도·챗봇·Realtime·PWA) → SP5(만료 cron) → SP6(/admin) → SP7(실결제) → SP8(B2B)
+- ✅ **SP3**: mock 결제(DEV_FREE_PAY) + 비밀번호 게이트 — 프로덕션 E2E 통과
+- ✅ **SP4**: 풀 대시보드 — CRUD·지도(폴리라인·Day필터)·AI 가이드·환율/날씨 탭·5초 폴링·PWA
+  (Gemini 429 시 2.0-flash → 3.1-flash-lite 폴백)
+- 🚧 **SP5**: 만료 cron + 익명 아카이브 + PII 마스킹 (다음)
+- ⏳ SP6(/admin + PostHog) → SP7(실결제 + DEV_FREE_PAY 제거) → SP8(B2B)
+
+**지금 상태 = 결제 빼고 전체 흐름이 도는 지인 알파 가능 단계.**
