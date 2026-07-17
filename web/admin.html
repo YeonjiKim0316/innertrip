@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>관리자 · InnerTrip</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03;font-size:16px}</style>
+</head>
+<body class="bg-amber-50/30">
+  <main class="max-w-5xl mx-auto p-3 sm:p-6 pb-24">
+    <header class="bg-amber-500 text-white p-5 shadow-lg mb-6 flex justify-between items-center">
+      <div>
+        <p class="text-xs text-amber-100/90">🔗 InnerTrip</p>
+        <h1 class="text-2xl sm:text-3xl font-black">관리자</h1>
+      </div>
+      <button id="logout" class="hidden bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-2">로그아웃</button>
+    </header>
+
+    <p id="config-warn" class="hidden bg-red-100 border-2 border-red-400 text-red-800 font-bold p-4 mb-4"></p>
+
+    <!-- 화면 1: 로그인 -->
+    <section id="login-view" class="hidden max-w-sm mx-auto">
+      <div class="bg-white border-2 border-amber-200 p-6 shadow">
+        <h2 class="font-black text-lg mb-4">관리자 로그인</h2>
+        <form id="login-form" class="space-y-3">
+          <label class="block text-xs text-amber-900/60">
+            이메일
+            <input id="login-email" type="email" required class="w-full border-2 border-amber-200 px-3 py-2 mt-1 focus:outline-none focus:ring-2 focus:ring-amber-700">
+          </label>
+          <label class="block text-xs text-amber-900/60">
+            비밀번호
+            <input id="login-pw" type="password" required class="w-full border-2 border-amber-200 px-3 py-2 mt-1 focus:outline-none focus:ring-2 focus:ring-amber-700">
+          </label>
+          <button type="submit" class="w-full py-2 bg-amber-950 hover:bg-amber-900 text-white font-bold">로그인</button>
+        </form>
+        <p id="login-error" class="hidden text-sm text-red-700 font-bold mt-3"></p>
+      </div>
+    </section>
+
+    <!-- 화면 2: 대시보드 -->
+    <section id="dash-view" class="hidden">
+      <div class="flex justify-end gap-2 mb-4">
+        <button id="purge-btn" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-2">🧹 만료분 즉시 정리</button>
+        <button id="refresh-btn" class="border-2 border-amber-300 hover:bg-amber-100 text-sm font-bold px-3 py-2">🔄 새로고침</button>
+      </div>
+
+      <div id="stat-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6"></div>
+
+      <div class="bg-white border-2 border-amber-200 shadow">
+        <div class="p-4 border-b-2 border-amber-100 flex gap-2">
+          <input id="search-q" placeholder="🔎 토큰 · 제목 · 목적지 검색…" class="flex-1 border-2 border-amber-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
+          <button id="search-btn" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-4">검색</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-amber-50 text-left">
+              <tr>
+                <th class="p-2 font-bold">토큰</th>
+                <th class="p-2 font-bold">제목</th>
+                <th class="p-2 font-bold">목적지</th>
+                <th class="p-2 font-bold">상태</th>
+                <th class="p-2 font-bold">만료일</th>
+                <th class="p-2 font-bold">생성일</th>
+                <th class="p-2 font-bold">관리</th>
+              </tr>
+            </thead>
+            <tbody id="trip-rows" class="divide-y divide-amber-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let SB = null;
+    let SESSION = null;
+
+    function showConfigWarn(msg) {
+      $('config-warn').textContent = msg;
+      $('config-warn').classList.remove('hidden');
+    }
+
+    function showLogin() {
+      $('login-view').classList.remove('hidden');
+      $('dash-view').classList.add('hidden');
+      $('logout').classList.add('hidden');
+      SESSION = null;
+    }
+
+    function showDash() {
+      $('login-view').classList.add('hidden');
+      $('dash-view').classList.remove('hidden');
+      $('logout').classList.remove('hidden');
+      loadAll();
+    }
+
+    async function api(path, opts = {}) {
+      const token = SESSION?.access_token;
+      const res = await fetch(path, {
+        ...opts,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(opts.headers || {}),
+          Authorization: 'Bearer ' + token,
+        },
+      });
+      if (res.status === 401 || res.status === 403) {
+        const body = await res.json().catch(() => ({}));
+        alert(body.error || '권한이 없어요. 다시 로그인해 주세요.');
+        await SB.auth.signOut();
+        showLogin();
+        throw new Error('unauthorized');
+      }
+      return res.json();
+    }
+
+    function statCard(label, value) {
+      return '<div class="bg-white border-2 border-amber-200 p-4 shadow">' +
+        '<p class="text-xs text-amber-900/60 font-bold">' + label + '</p>' +
+        '<p class="text-2xl font-black mt-1">' + value + '</p></div>';
+    }
+
+    async function loadStats() {
+      const s = await api('/api/admin/stats');
+      if (!s || s.error) return;
+      $('stat-cards').innerHTML = [
+        statCard('활성 유료 trip', s.trips.active_paid),
+        statCard('활성 샌드박스', s.trips.active_sandbox),
+        statCard('오늘 생성', s.trips.created_today),
+        statCard('누적 유료 결제', s.trips.paid_total),
+        statCard('오늘 채팅 로그', s.chat.logs_today),
+        statCard('7일 활성 세션 · 아카이브 누적', s.sessions.active_7d + ' · ' + s.archive.trips_total),
+      ].join('');
+    }
+
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function statusBadge(t) {
+      if (t.is_sandbox) return '<span class="bg-amber-100 text-amber-900 text-xs font-bold px-2 py-0.5">샌드박스</span>';
+      return '<span class="bg-amber-950 text-white text-xs font-bold px-2 py-0.5">' + (t.paid_at ? '결제완료' : '유료') + '</span>';
+    }
+
+    function fmtDate(d) { return d ? new Date(d).toLocaleString('ko-KR') : '-'; }
+
+    function tripRow(t) {
+      return '<tr data-token="' + esc(t.trip_token) + '">' +
+        '<td class="p-2"><a class="text-amber-800 underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
+        '<td class="p-2">' + esc(t.title || '-') + '</td>' +
+        '<td class="p-2">' + esc(t.destination || '-') + (t.is_domestic ? ' 🇰🇷' : '') + '</td>' +
+        '<td class="p-2">' + statusBadge(t) + '</td>' +
+        '<td class="p-2 text-xs">' + fmtDate(t.expires_at) + '</td>' +
+        '<td class="p-2 text-xs">' + fmtDate(t.created_at) + '</td>' +
+        '<td class="p-2 whitespace-nowrap">' +
+          '<button class="ext-btn bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold px-2 py-1 mr-1">+30일</button>' +
+          '<button class="del-btn bg-red-100 hover:bg-red-200 text-red-800 text-xs font-bold px-2 py-1">삭제</button>' +
+        '</td></tr>';
+    }
+
+    async function loadTrips() {
+      const q = $('search-q').value.trim();
+      const url = '/api/admin/trips' + (q ? '?q=' + encodeURIComponent(q) : '');
+      const r = await api(url);
+      if (!r || r.error) return;
+      $('trip-rows').innerHTML = (r.trips || []).map(tripRow).join('') ||
+        '<tr><td class="p-3 text-amber-900/50" colspan="7">결과 없음</td></tr>';
+    }
+
+    async function loadAll() {
+      await Promise.all([loadStats(), loadTrips()]);
+    }
+
+    $('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('login-error').classList.add('hidden');
+      const email = $('login-email').value.trim();
+      const password = $('login-pw').value;
+      const { data, error } = await SB.auth.signInWithPassword({ email, password });
+      if (error || !data?.session) {
+        $('login-error').textContent = error?.message || '로그인 실패';
+        $('login-error').classList.remove('hidden');
+        return;
+      }
+      SESSION = data.session;
+      showDash();
+    });
+
+    $('logout').addEventListener('click', async () => {
+      await SB.auth.signOut();
+      showLogin();
+    });
+
+    $('refresh-btn').addEventListener('click', loadAll);
+    $('search-btn').addEventListener('click', loadTrips);
+    $('search-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadTrips(); });
+
+    $('purge-btn').addEventListener('click', async () => {
+      const r = await api('/api/admin/trips', { method: 'POST', body: JSON.stringify({ action: 'purge_now' }) });
+      if (r?.error) { alert(r.error); return; }
+      alert('정리된 trip: ' + (r.purged ?? 0) + '건');
+      loadAll();
+    });
+
+    $('trip-rows').addEventListener('click', async (e) => {
+      const row = e.target.closest('tr');
+      if (!row) return;
+      const token = row.dataset.token;
+
+      if (e.target.classList.contains('ext-btn')) {
+        const r = await api('/api/admin/trips', { method: 'POST', body: JSON.stringify({ action: 'extend', token }) });
+        if (r?.error) { alert(r.error); return; }
+        loadAll();
+      }
+
+      if (e.target.classList.contains('del-btn')) {
+        if (!confirm('trip(' + token + ')을 삭제할까요? 되돌릴 수 없어요.')) return;
+        const r = await api('/api/admin/trips', { method: 'POST', body: JSON.stringify({ action: 'delete', token }) });
+        if (r?.error) { alert(r.error); return; }
+        loadAll();
+      }
+    });
+
+    (async function init() {
+      const url = window.ENV?.SUPABASE_URL;
+      const anon = window.ENV?.SUPABASE_ANON;
+      if (!url || !anon) {
+        showConfigWarn('config.js에 SUPABASE_URL/SUPABASE_ANON 필요');
+        return;
+      }
+      SB = supabase.createClient(url, anon);
+
+      const { data } = await SB.auth.getSession();
+      if (data?.session) {
+        SESSION = data.session;
+        showDash();
+      } else {
+        showLogin();
+      }
+    })();
+  </script>
+</body>
+</html>

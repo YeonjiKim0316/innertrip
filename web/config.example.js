@@ -2,4 +2,6 @@
 window.ENV = {
   MAPS_KEY: "구글맵 JS API 키 (리퍼러 제한)",
   KAKAO_JS_KEY: "카카오 JavaScript 키 (플랫폼>Web 도메인 등록)",
+  SUPABASE_URL: "https://<ref>.supabase.co",
+  SUPABASE_ANON: "anon public key",
 };
