@@ -4,7 +4,7 @@
 // 2차: 못 찾은 장소만 모아 LLM 1회 재질의
 // 하지 말 것: 못 찾은 장소를 조용히 삭제하지 않는다 (사용자에게 표시)
 import { callGemini } from '../lib/gemini';
-import { geocodeOne, geocodeArea, Coord } from '../lib/geocode';
+import { geocodeOne, geocodeArea, Coord, GeoBudget } from '../lib/geocode';
 
 export interface VerifyReport {
   total: number;
@@ -13,6 +13,7 @@ export interface VerifyReport {
   replaced: number;     // LLM이 교체한 곳
   unresolved: string[]; // 끝내 못 찾은 장소명
   llmCalls: number;
+  budgetExhausted: boolean; // fetch 예산을 다 써서 일부 장소를 건너뛴 경우
 }
 
 interface PlaceRow {
@@ -73,7 +74,7 @@ export async function runVerifier(
   kakaoKey: string,
   geminiKey: string,
 ): Promise<{ md: string; report: VerifyReport }> {
-  const report: VerifyReport = { total: 0, alreadyHad: 0, geocoded: 0, replaced: 0, unresolved: [], llmCalls: 0 };
+  const report: VerifyReport = { total: 0, alreadyHad: 0, geocoded: 0, replaced: 0, unresolved: [], llmCalls: 0, budgetExhausted: false };
   const t = parsePlacesTable(md);
   if (!t) return { md, report };
 
@@ -83,16 +84,21 @@ export async function runVerifier(
   const rows = t.rows.map((r) => [...r.cells]);
   report.total = rows.length;
 
+  // Cloudflare Workers 무료 플랜의 invocation당 subrequest 50개 제한에 걸리지 않도록
+  // 지오코딩 fetch 전체(1차 루프 + LLM 재질의 재지오코딩)에 예산을 공유한다.
+  const budget: GeoBudget = { left: 30 };
+
   // 목적지 중심을 먼저 잡는다 — 각 장소를 이 반경에서 찾으면 적중률이 크게 오른다
-  const center: Coord | null = await geocodeArea(destination, domestic, kakaoKey);
+  const center: Coord | null = await geocodeArea(destination, domestic, kakaoKey, budget);
 
   // ── 1차: 지오코딩 (LLM 0회). 순차 — Nominatim은 1rps 제한이 있다.
   const missing: number[] = [];
   for (let i = 0; i < rows.length; i++) {
+    if (budget.left <= 0) { report.budgetExhausted = true; break; }
     const name = rows[i][ni];
     if (!name) continue;
     if (rows[i][lai] && rows[i][lni]) { report.alreadyHad++; continue; }
-    const g = await geocodeOne(name, destination, domestic, kakaoKey, center);
+    const g = await geocodeOne(name, destination, domestic, kakaoKey, center, budget);
     if (g) {
       rows[i][lai] = String(g.lat);
       rows[i][lni] = String(g.lng);
@@ -128,7 +134,7 @@ export async function runVerifier(
         const orig = rows[i][ni];
         const hit = pairs.find((p) => p.old === orig && p.new && p.new !== orig);
         if (!hit) continue;
-        const g = await geocodeOne(hit.new, destination, domestic, kakaoKey, center);
+        const g = await geocodeOne(hit.new, destination, domestic, kakaoKey, center, budget);
         if (g) {
           rows[i][ni] = hit.new;
           rows[i][lai] = String(g.lat);
