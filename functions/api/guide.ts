@@ -3,6 +3,7 @@
 import { admin, json } from '../lib/supa';
 import { requireTripSession, SessEnv } from '../lib/auth';
 import { callGemini } from '../lib/gemini';
+import { maskPii } from '../lib/pii';
 
 const DAILY_LIMIT = 30;
 
@@ -67,7 +68,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   }
 
   await db.from('chat_logs').insert([
-    { trip_id: trip.id, role: 'user', content: question },
+    { trip_id: trip.id, role: 'user', content: maskPii(question) },
     { trip_id: trip.id, role: 'assistant', content: answer },
   ]);
 

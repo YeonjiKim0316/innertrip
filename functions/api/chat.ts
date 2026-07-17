@@ -1,5 +1,6 @@
 import { Env, admin, json, getLiveTrip } from '../lib/supa';
 import { runPipeline } from '../agents/pipeline';
+import { maskPii } from '../lib/pii';
 
 const MAX_USER_MSGS = 15;
 
@@ -43,9 +44,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   // 로그 저장 (마지막 user 메시지 + assistant 응답)
-  // PII 마스킹은 SP5(아카이브) 전에 함께 구현 — chat_logs는 trip 만료 시 cascade 삭제됨
   await db.from('chat_logs').insert([
-    { trip_id: tripId, role: 'user', content: last.content },
+    { trip_id: tripId, role: 'user', content: maskPii(last.content) },
     { trip_id: tripId, role: 'assistant', content: result.reply },
   ]);
 
