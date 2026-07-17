@@ -77,7 +77,10 @@ innertrip/
   - optimizer: 일별 동선이 그리디 최적보다 25%+ 낭비일 때만 LLM 재배열
 - ✅ **SP6**: /admin (Supabase Auth role=admin, 지표 6종, trip 검색·연장·삭제·즉시 정리)
   + PostHog funnel (chat→sample→pay→password→family_login, edit/guide 사용 이벤트)
-- ⏳ SP7(실결제 + DEV_FREE_PAY 제거 + mock-pay 삭제 — 통신판매업 신고·PG 심사 선행) → SP8(B2B)
+- 🚧 **SP8** (일부 선행, 2026-07-18): B2B 원페이지(/b2b.html — trip-md 가이드·예시 복사·파일럿 무료)
+  + 법무 문서 v1 (/privacy.html, /terms.html — 알파 배포 전 필수분)
+- ⏳ SP7(실결제 + DEV_FREE_PAY 제거 + mock-pay 삭제 — 통신판매업 신고·PG 심사 선행)
+- ⏳ SP8 잔여: B2B 파일럿 팀 모집·온보딩 실전, 팀 단가 청구(수동 계산서)
 
 **지금 상태 = 결제 빼고 전체 흐름이 도는 지인 알파 가능 단계.**
 
