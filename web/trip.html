@@ -428,6 +428,11 @@
     function isNonGeo(p) {
       return NON_GEO.test(p.name) || (p.kind === 'transport' && /이동|출발|도착/.test(p.name));
     }
+    // 구글 교차검증 검색 링크 — 동명 장소 오검색을 줄이려 지역(목적지 앞 토큰)을 붙인다
+    function googleSearchUrl(p) {
+      const area = (TRIP.destination || '').split(',')[0].trim();
+      return 'https://www.google.com/search?q=' + encodeURIComponent((p.name + ' ' + area).trim());
+    }
     function placeCard(p) {
       const m = dayMeta(p.day);
       const showBadge = !placeHasCoords(p) && !isNonGeo(p);
@@ -439,6 +444,7 @@
           '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
           '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE] no-print">' +
             '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍 지도</a>' +
+            '<a href="' + googleSearchUrl(p) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-[#FAFAFA] hover:bg-[#ececed] text-[#333333] py-1.5 border-r border-[#EEEEEE]">🔎 구글</a>' +
             '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️ 편집</button>' +
             '<button data-move="up" data-id="' + p.id + '" class="px-2 bg-[#FAFAFA] hover:bg-[#ececed] border-r border-[#EEEEEE]">↑</button>' +
             '<button data-move="down" data-id="' + p.id + '" class="px-2 bg-[#FAFAFA] hover:bg-[#ececed] border-r border-[#EEEEEE]">↓</button>' +
@@ -491,6 +497,7 @@
           '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.memo || '') + '</p>' +
           '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE] no-print">' +
             '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍 지도</a>' +
+            '<a href="' + googleSearchUrl(p) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-[#FAFAFA] hover:bg-[#ececed] text-[#333333] py-1.5 border-r border-[#EEEEEE]">🔎 구글</a>' +
             '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️ 편집</button>' +
             '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#FAFAFA] hover:bg-[#ececed] text-[#757575] py-1.5">🗑 삭제</button>' +
           '</div>' +
