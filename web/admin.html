@@ -223,7 +223,13 @@
         navigator.clipboard.writeText(r.setupUrl);
         const rowData = (window.__trips || []).find((x) => x.trip_token === token);
         const contact = rowData?.meta?.beta_contact;
-        alert('발급 완료! 비번 설정 링크가 복사됐어요. 신청자에게 보내주세요.' + (contact ? '\n연락처: ' + contact : '') + '\n' + r.setupUrl);
+        if (r.issuedMail === 'sent') {
+          alert('발급 + 신청자에게 메일 발송 완료 ✅\n(링크도 복사해뒀어요: ' + r.setupUrl + ')');
+        } else if (r.issuedMail === 'failed') {
+          alert('발급 완료. 메일 자동 발송은 실패했어요(도메인 인증 필요) — 복사된 링크를 직접 전달해주세요.' + (contact ? '\n연락처: ' + contact : '') + '\n' + r.setupUrl);
+        } else {
+          alert('발급 완료. 연락처에 이메일이 없어요 — 복사된 링크를 직접 전달해주세요.' + (contact ? '\n연락처: ' + contact : '') + '\n' + r.setupUrl);
+        }
         loadAll();
       }
 
