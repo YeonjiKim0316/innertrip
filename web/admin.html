@@ -154,7 +154,8 @@
       return '<tr data-token="' + esc(t.trip_token) + '">' +
         '<td class="p-2"><a class="text-amber-800 underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
         '<td class="p-2">' + esc(t.title || '-') + '</td>' +
-        '<td class="p-2">' + esc(t.destination || '-') + (t.is_domestic ? ' 🇰🇷' : '') + '</td>' +
+        '<td class="p-2">' + esc(t.destination || '-') + (t.is_domestic ? ' 🇰🇷' : '') +
+          (t.meta && t.meta.beta_contact ? '<br><span class="text-xs text-amber-900/60">📮 ' + esc(t.meta.beta_contact) + '</span>' : '') + '</td>' +
         '<td class="p-2">' + statusBadge(t) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.expires_at) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.created_at) + '</td>' +
@@ -170,6 +171,7 @@
       const url = '/api/admin/trips' + (q ? '?q=' + encodeURIComponent(q) : '');
       const r = await api(url);
       if (!r || r.error) return;
+      window.__trips = r.trips || [];
       $('trip-rows').innerHTML = (r.trips || []).map(tripRow).join('') ||
         '<tr><td class="p-3 text-amber-900/50" colspan="7">결과 없음</td></tr>';
     }
@@ -219,7 +221,9 @@
         const r = await api('/api/admin/trips', { method: 'POST', body: JSON.stringify({ action: 'issue', token }) });
         if (r?.error) { alert(r.error); return; }
         navigator.clipboard.writeText(r.setupUrl);
-        alert('발급 완료! 비번 설정 링크가 복사됐어요. 신청자에게 보내주세요.\n' + r.setupUrl);
+        const rowData = (window.__trips || []).find((x) => x.trip_token === token);
+        const contact = rowData?.meta?.beta_contact;
+        alert('발급 완료! 비번 설정 링크가 복사됐어요. 신청자에게 보내주세요.' + (contact ? '\n연락처: ' + contact : '') + '\n' + r.setupUrl);
         loadAll();
       }
 

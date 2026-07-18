@@ -60,6 +60,19 @@
     <p class="my-6 text-xs text-amber-900/50 text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
   </main>
 
+  <div id="apply-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white shadow p-5 w-full max-w-sm">
+      <h2 class="text-lg font-black mb-1">🚀 베타 이용 신청</h2>
+      <p class="text-xs text-amber-900/60 mb-3">확인 후 무료로 발급해드려요. 연락처는 발급 안내에만 쓰고 여행 카드 만료 시 함께 삭제돼요.</p>
+      <input id="apply-contact" placeholder="이메일 또는 전화번호" class="w-full border-2 border-amber-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <p id="apply-err" class="hidden text-sm text-red-600 mt-2"></p>
+      <div class="flex mt-3">
+        <button id="apply-cancel" class="flex-1 py-2 bg-stone-100 hover:bg-stone-200 font-bold border-r border-stone-300">취소</button>
+        <button id="apply-send" class="flex-1 py-2 bg-amber-950 hover:bg-amber-900 text-white font-bold">신청하기</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { createTripMap } from './map-adapter.mjs';
     const DAY_COLORS = ['#d97706','#0891b2','#7c3aed','#dc2626','#059669','#db2777','#2563eb'];
@@ -67,7 +80,6 @@
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const token = new URLSearchParams(location.search).get('t');
     const isDemo = token === 'demo0000';
-    const BETA_FORM_URL = 'https://forms.gle/example123';
     let tripMap = null;
 
     async function boot() {
@@ -211,14 +223,34 @@
       if (corrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
     }
 
-    document.getElementById('btn-pay').onclick = async () => {
+    document.getElementById('btn-pay').onclick = () => {
       if (isDemo) { track('demo_cta_clicked'); location.href = '/'; return; }
       track('beta_apply_clicked');
-      const r = await fetch('/api/beta-apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+      document.getElementById('apply-err').classList.add('hidden');
+      document.getElementById('apply-contact').value = '';
+      document.getElementById('apply-modal').classList.remove('hidden');
+      document.getElementById('apply-modal').classList.add('flex');
+    };
+    document.getElementById('apply-cancel').onclick = () => {
+      document.getElementById('apply-modal').classList.add('hidden');
+      document.getElementById('apply-modal').classList.remove('flex');
+    };
+    document.getElementById('apply-send').onclick = async () => {
+      const contact = document.getElementById('apply-contact').value.trim();
+      const err = document.getElementById('apply-err');
+      if (contact.length < 5) {
+        err.textContent = '연락처를 입력해주세요 (이메일 또는 전화번호)';
+        err.classList.remove('hidden');
+        return;
+      }
+      err.classList.add('hidden');
+      const r = await fetch('/api/beta-apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, contact }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { alert('❌ ' + (d.error || '신청 처리 실패')); return; }
+      if (!r.ok) { err.textContent = d.error || '신청 처리 실패'; err.classList.remove('hidden'); return; }
+      track('beta_apply_submitted');
+      document.getElementById('apply-modal').classList.add('hidden');
+      document.getElementById('apply-modal').classList.remove('flex');
       showBetaApplied();
-      window.open(BETA_FORM_URL, '_blank');
     };
     function showBetaApplied() {
       document.getElementById('countdown-label').textContent = '신청 검토 중 보관';
@@ -227,11 +259,11 @@
       document.getElementById('countdown').classList.add('text-sm');
       document.getElementById('expiry-warn').classList.add('hidden');
       const cta = document.getElementById('cta-text');
-      cta.innerHTML = '📮 신청 폼에 <b>카드 번호</b>를 꼭 적어주세요: <code class="bg-white/20 px-2 py-0.5">' + token + '</code> <button id="copy-token" class="underline">복사</button><br><span class="text-xs">발급되면 알려주신 연락처로 링크를 보내드려요.</span>';
-      document.getElementById('copy-token').onclick = () => { navigator.clipboard.writeText(token); document.getElementById('copy-token').textContent = '✅'; };
+      cta.textContent = '📮 신청 완료! 확인 후 알려주신 연락처로 발급 링크를 보내드려요.';
       const btn = document.getElementById('btn-pay');
-      btn.textContent = '📝 신청 폼 다시 열기';
-      btn.onclick = () => window.open(BETA_FORM_URL, '_blank');
+      btn.textContent = '✅ 신청됨';
+      btn.disabled = true;
+      btn.onclick = null;
     }
 
     document.getElementById('btn-retry').onclick = () => { track('retry_clicked'); location.href = '/?retry=1'; };

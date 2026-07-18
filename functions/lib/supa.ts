@@ -5,6 +5,7 @@ export interface Env {
   SERVICE_ROLE: string;
   GEMINI_API_KEY: string;
   KAKAO_REST_KEY: string;
+  RESEND_API_KEY?: string;
 }
 
 export function admin(env: Env): SupabaseClient {
