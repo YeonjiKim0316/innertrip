@@ -6,58 +6,58 @@
   <title>관리자 · InnerTrip</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="theme.css">
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03;font-size:16px}</style>
 </head>
-<body class="bg-amber-50/30">
+<body>
   <main class="max-w-5xl mx-auto p-3 sm:p-6 pb-24">
-    <header class="bg-amber-500 text-white p-5 shadow-lg mb-6 flex justify-between items-center">
+    <header class="mt-card p-5 mb-6 flex justify-between items-center">
       <div>
-        <p class="text-xs text-amber-100/90">🔗 InnerTrip</p>
+        <p class="text-xs text-[#878A93]">🔗 InnerTrip</p>
         <h1 class="text-2xl sm:text-3xl font-black">관리자</h1>
       </div>
-      <button id="logout" class="hidden bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-2">로그아웃</button>
+      <button id="logout" class="hidden mt-btn mt-btn-outline text-sm px-3 py-2">로그아웃</button>
     </header>
 
-    <p id="config-warn" class="hidden bg-red-100 border-2 border-red-400 text-red-800 font-bold p-4 mb-4"></p>
+    <p id="config-warn" class="hidden bg-red-50 border border-[#FF4E4E]/40 text-[#FF4E4E] font-bold p-4 mb-4 rounded-[12px]"></p>
 
     <!-- 화면 1: 로그인 -->
     <section id="login-view" class="hidden max-w-sm mx-auto">
-      <div class="bg-white border-2 border-amber-200 p-6 shadow">
+      <div class="mt-card p-6">
         <h2 class="font-black text-lg mb-4">관리자 로그인</h2>
         <form id="login-form" class="space-y-3">
-          <label class="block text-xs text-amber-900/60">
+          <label class="block text-xs text-[#878A93]">
             이메일
-            <input id="login-email" type="email" required class="w-full border-2 border-amber-200 px-3 py-2 mt-1 focus:outline-none focus:ring-2 focus:ring-amber-700">
+            <input id="login-email" type="email" required class="mt-input w-full px-3 py-2 mt-1">
           </label>
-          <label class="block text-xs text-amber-900/60">
+          <label class="block text-xs text-[#878A93]">
             비밀번호
-            <input id="login-pw" type="password" required class="w-full border-2 border-amber-200 px-3 py-2 mt-1 focus:outline-none focus:ring-2 focus:ring-amber-700">
+            <input id="login-pw" type="password" required class="mt-input w-full px-3 py-2 mt-1">
           </label>
-          <button type="submit" class="w-full py-2 bg-amber-950 hover:bg-amber-900 text-white font-bold">로그인</button>
+          <button type="submit" class="mt-btn mt-btn-primary w-full py-2">로그인</button>
         </form>
-        <p id="login-error" class="hidden text-sm text-red-700 font-bold mt-3"></p>
+        <p id="login-error" class="hidden text-sm text-red-600 font-bold mt-3"></p>
       </div>
     </section>
 
     <!-- 화면 2: 대시보드 -->
     <section id="dash-view" class="hidden">
       <div class="flex justify-end gap-2 mb-4">
-        <button id="purge-btn" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-2">🧹 만료분 즉시 정리</button>
-        <button id="refresh-btn" class="border-2 border-amber-300 hover:bg-amber-100 text-sm font-bold px-3 py-2">🔄 새로고침</button>
+        <button id="purge-btn" class="mt-btn mt-btn-outline text-sm px-3 py-2 text-[#FF4E4E]">🧹 만료분 즉시 정리</button>
+        <button id="refresh-btn" class="mt-btn mt-btn-outline text-sm px-3 py-2">🔄 새로고침</button>
       </div>
 
       <div id="stat-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6"></div>
 
-      <div class="bg-white border-2 border-amber-200 shadow">
-        <div class="p-4 border-b-2 border-amber-100 flex gap-2">
-          <input id="search-q" placeholder="🔎 토큰 · 제목 · 목적지 검색…" class="flex-1 border-2 border-amber-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
-          <button id="search-btn" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-4">검색</button>
+      <div class="mt-card">
+        <div class="p-4 border-b border-[#E1E2E4] flex gap-2">
+          <input id="search-q" placeholder="🔎 토큰 · 제목 · 목적지 검색…" class="mt-input flex-1 px-3 py-2 text-sm">
+          <button id="search-btn" class="mt-btn mt-btn-primary text-sm px-4">검색</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <thead class="bg-amber-50 text-left">
+            <thead class="bg-[#F7F7F8] text-left">
               <tr>
                 <th class="p-2 font-bold">토큰</th>
                 <th class="p-2 font-bold">제목</th>
@@ -68,7 +68,7 @@
                 <th class="p-2 font-bold">관리</th>
               </tr>
             </thead>
-            <tbody id="trip-rows" class="divide-y divide-amber-100"></tbody>
+            <tbody id="trip-rows" class="divide-y divide-[#E1E2E4]"></tbody>
           </table>
         </div>
       </div>
@@ -120,8 +120,8 @@
     }
 
     function statCard(label, value) {
-      return '<div class="bg-white border-2 border-amber-200 p-4 shadow">' +
-        '<p class="text-xs text-amber-900/60 font-bold">' + label + '</p>' +
+      return '<div class="mt-card p-4">' +
+        '<p class="text-xs text-[#878A93] font-bold">' + label + '</p>' +
         '<p class="text-2xl font-black mt-1">' + value + '</p></div>';
     }
 
@@ -142,27 +142,27 @@
 
     function statusBadge(t) {
       if (t.is_sandbox) {
-        if (t.meta && t.meta.beta_applied) return '<span class="bg-amber-500 text-white text-xs font-bold px-2 py-0.5">📮 신청됨</span>';
-        return '<span class="bg-amber-100 text-amber-900 text-xs font-bold px-2 py-0.5">샌드박스</span>';
+        if (t.meta && t.meta.beta_applied) return '<span class="bg-[#EBF1FF] text-[#3366FF] text-xs font-bold px-2 py-0.5 rounded-full">📮 신청됨</span>';
+        return '<span class="bg-[#F7F7F8] text-[#46474C] border border-[#E1E2E4] text-xs font-bold px-2 py-0.5 rounded-full">샌드박스</span>';
       }
-      return '<span class="bg-amber-950 text-white text-xs font-bold px-2 py-0.5">' + (t.paid_at ? '결제완료' : '유료') + '</span>';
+      return '<span class="bg-[#3366FF] text-white text-xs font-bold px-2 py-0.5 rounded-full">' + (t.paid_at ? '결제완료' : '유료') + '</span>';
     }
 
     function fmtDate(d) { return d ? new Date(d).toLocaleString('ko-KR') : '-'; }
 
     function tripRow(t) {
       return '<tr data-token="' + esc(t.trip_token) + '">' +
-        '<td class="p-2"><a class="text-amber-800 underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
+        '<td class="p-2"><a class="text-[#3366FF] underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
         '<td class="p-2">' + esc(t.title || '-') + '</td>' +
         '<td class="p-2">' + esc(t.destination || '-') + (t.is_domestic ? ' 🇰🇷' : '') +
-          (t.meta && t.meta.beta_contact ? '<br><span class="text-xs text-amber-900/60">📮 ' + esc(t.meta.beta_contact) + '</span>' : '') + '</td>' +
+          (t.meta && t.meta.beta_contact ? '<br><span class="text-xs text-[#878A93]">📮 ' + esc(t.meta.beta_contact) + '</span>' : '') + '</td>' +
         '<td class="p-2">' + statusBadge(t) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.expires_at) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.created_at) + '</td>' +
         '<td class="p-2 whitespace-nowrap">' +
-          (t.is_sandbox ? '<button class="issue-btn bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2 py-1 mr-1">발급</button>' : '') +
-          '<button class="ext-btn bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold px-2 py-1 mr-1">+30일</button>' +
-          '<button class="del-btn bg-red-100 hover:bg-red-200 text-red-800 text-xs font-bold px-2 py-1">삭제</button>' +
+          (t.is_sandbox ? '<button class="issue-btn mt-btn mt-btn-primary text-xs px-2 py-1 mr-1">발급</button>' : '') +
+          '<button class="ext-btn mt-btn mt-btn-outline text-xs px-2 py-1 mr-1">+30일</button>' +
+          '<button class="del-btn mt-btn mt-btn-outline text-xs px-2 py-1 text-[#FF4E4E]">삭제</button>' +
         '</td></tr>';
     }
 
@@ -173,7 +173,7 @@
       if (!r || r.error) return;
       window.__trips = r.trips || [];
       $('trip-rows').innerHTML = (r.trips || []).map(tripRow).join('') ||
-        '<tr><td class="p-3 text-amber-900/50" colspan="7">결과 없음</td></tr>';
+        '<tr><td class="p-3 text-[#878A93]" colspan="7">결과 없음</td></tr>';
     }
 
     async function loadAll() {
