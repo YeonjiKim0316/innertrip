@@ -7,7 +7,7 @@ import { callGeminiAgent, callGeminiSearch, GeminiTool } from '../lib/gemini';
 import { maskPii } from '../lib/pii';
 import { searchPlaces } from './search-place';
 
-const DAILY_LIMIT = 30;
+const DAILY_LIMIT = 70;
 
 // /api/data 의 화이트리스트 sanitize와 동일한 방식 — id가 아닌 필드만 이 화이트리스트를 통과시킨다.
 const TABLE_FIELDS: Record<string, string[]> = {
