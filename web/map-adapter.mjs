@@ -1,7 +1,8 @@
 // 지도 어댑터 — 국내: 카카오맵 JS / 해외: 구글맵. 통일 인터페이스.
-//   const map = await createTripMap(el, { domestic, kakaoJsKey, googleKey, dayColor });
+//   const map = await createTripMap(el, { domestic, kakaoJsKey, googleKey, dayColor, onPinClick });
 //   map.setData(places); map.fit('all' | day);
 // null 반환 = 사용 가능한 키 없음 (호출부가 안내문 표시)
+// onPinClick?: (place) => void — 핀 클릭 시(말풍선/인포윈도우 연 뒤) 호출
 
 const HOTEL_COLOR = '#DC2626';
 const ok = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
@@ -81,6 +82,7 @@ async function createKakaoMap(el, opts) {
       b.querySelector('span').textContent = p.memo || '';
       bubble = new km.CustomOverlay({ position: new km.LatLng(Number(p.lat), Number(p.lng)), content: b, yAnchor: 1.4 });
       bubble.setMap(map);
+      opts.onPinClick?.(p);
     };
     return div;
   }
@@ -218,6 +220,7 @@ async function createGoogleMap(el, opts) {
           b.querySelector('span').textContent = p.memo || '';
           info.setContent(b);
           info.open(map, mk);
+          opts.onPinClick?.(p);
         });
         markers.push({ mk, day: p.day == null ? 'none' : String(p.day) });
       }

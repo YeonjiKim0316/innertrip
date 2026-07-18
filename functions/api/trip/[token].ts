@@ -18,13 +18,16 @@ export const onRequestGet: PagesFunction<SessEnv> = async ({ params, env, reques
   }
 
   const db = admin(env);
-  const [{ data: places }, { data: budget }, { data: checklist }] = await Promise.all([
+  const since = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const [{ data: places }, { data: budget }, { data: checklist }, { count: activeCount }] = await Promise.all([
     db.from('places').select('*').eq('trip_id', trip.id).order('day').order('seq'),
     db.from('budget').select('*').eq('trip_id', trip.id),
     db.from('checklist').select('*').eq('trip_id', trip.id),
+    db.from('trip_sessions').select('*', { count: 'exact', head: true })
+      .eq('trip_id', trip.id).neq('nickname', 'pw_fail').gte('last_seen', since),
   ]);
 
   // 민감 필드 제외
   const { family_pw_hash, payment_id, owner_id, ...safeTrip } = trip;
-  return json({ trip: safeTrip, places: places || [], budget: budget || [], checklist: checklist || [] });
+  return json({ trip: safeTrip, places: places || [], budget: budget || [], checklist: checklist || [], activeCount: activeCount || 0 });
 };

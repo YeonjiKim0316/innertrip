@@ -58,9 +58,15 @@
       const url = location.origin + '/t/' + token;
       $('share-url').textContent = url + '  ·  비밀번호: ' + pw;
       $('go').href = '/trip.html?t=' + token;
-      $('copy').onclick = () => {
-        navigator.clipboard.writeText('🧳 우리 여행 일정표예요!\n' + url + '\n비밀번호: ' + pw);
-        $('copy').textContent = '✅ 복사됨!';
+      if (navigator.share) $('copy').textContent = '📤 카톡·메시지로 공유';
+      $('copy').onclick = async () => {
+        const text = '🧳 우리 여행 일정표예요!\n' + url + '\n비밀번호: ' + pw;
+        if (navigator.share) {
+          try { await navigator.share({ text }); } catch {}
+        } else {
+          navigator.clipboard.writeText(text);
+          $('copy').textContent = '✅ 복사됨!';
+        }
       };
       track('password_set');
       $('f').classList.add('hidden');

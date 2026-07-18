@@ -151,8 +151,14 @@
     </div>
   </div>
 
+  <!-- PWA 설치 배너 -->
+  <div id="pwa-banner" class="hidden fixed bottom-0 inset-x-0 z-30 bg-amber-950 text-white p-3 flex items-center justify-between gap-2 text-sm">
+    <span>📱 홈 화면에 추가하면 앱처럼 쓸 수 있어요</span>
+    <span class="flex gap-2 shrink-0"><button id="pwa-install" class="bg-white text-amber-950 font-bold px-3 py-1.5">추가</button><button id="pwa-later" class="underline">나중에</button></span>
+  </div>
+
   <!-- AI 가이드 챗봇 -->
-  <div class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
+  <div id="chatbot-wrap" class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
     <div id="qa" class="hidden mb-3 w-[92vw] max-w-sm h-[26rem] bg-white shadow-2xl border border-amber-200 flex flex-col">
       <div class="bg-amber-500 text-white px-4 py-3 flex justify-between items-center">
         <p class="font-black text-sm">🤖 AI 가이드</p>
@@ -181,6 +187,7 @@
     let TRIP = {}, PLACES = [], BUDGET = [], CHECKLIST = [], curDay = 'all', curTab = 'plan';
     let lastJson = '';
     let fixTargetId = null;
+    let activeCount = 0;
 
     // ── D-day 배지 (UTC 자정 기준 날짜 차이)
     function ddayLabel(startDate, endDate) {
@@ -204,10 +211,30 @@
       if (text === lastJson) return;   // 변경 없으면 리렌더 생략
       lastJson = text;
       const d = JSON.parse(text);
-      TRIP = d.trip; PLACES = d.places; BUDGET = d.budget; CHECKLIST = d.checklist;
+      TRIP = d.trip; PLACES = d.places; BUDGET = d.budget; CHECKLIST = d.checklist; activeCount = d.activeCount || 0;
       renderAll(first);
     }
     setInterval(load, 5000);
+
+    // ── 동시 접속 표시: 5분마다 하트비트 → 서버가 5분 내 활동 세션 수를 activeCount로 응답
+    function ensureAnonId() {
+      let id = localStorage.getItem('it_anon');
+      if (!id) { id = crypto.randomUUID(); localStorage.setItem('it_anon', id); }
+      return id;
+    }
+    async function heartbeat() {
+      try {
+        await fetch('/api/trip/heartbeat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, anonId: ensureAnonId() }),
+        });
+      } catch {}
+    }
+    setInterval(heartbeat, 5 * 60 * 1000);
+
+    function renderOnline() {
+      $('online').textContent = activeCount > 1 ? '👥 지금 ' + activeCount + '명' : '';
+    }
 
     function renderAll(first) {
       $('h-title').textContent = TRIP.title || TRIP.destination || '여행';
@@ -220,6 +247,7 @@
       if (dday) subText += ' · ' + dday;
       $('h-sub').textContent = subText;
       if (TRIP.is_domestic) document.querySelector('[data-tab="fx"]').classList.add('hidden');
+      renderOnline();
       renderItinerary(); renderDayFilter(); renderFood(); renderBudget(); renderChecklist();
       drawMarkers();
       if (first) { showTab('plan'); loadWx(); if (!TRIP.is_domestic) loadFx(); }
@@ -234,7 +262,7 @@
     function placeCard(p) {
       const m = dayMeta(p.day);
       const showBadge = !placeHasCoords(p) && !isNonGeo(p);
-      return '<div class="bg-white shadow border-l-4 flex mb-2" style="border-color:' + m.color + '">' +
+      return '<div class="bg-white shadow border-l-4 flex mb-2" style="border-color:' + m.color + '" data-place-card="' + p.id + '">' +
         '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0" style="background:' + m.color + '">' + esc(p.seq ?? '·') + '</div>' +
         '<div class="flex-1 p-3 min-w-0">' +
           '<p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
@@ -243,6 +271,8 @@
           '<div class="flex mt-2 text-sm font-bold">' +
             '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-100 hover:bg-sky-200 text-sky-900 py-1.5 border-r border-sky-200">📍 지도</a>' +
             '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-900 py-1.5 border-r border-amber-200">✏️ 편집</button>' +
+            '<button data-move="up" data-id="' + p.id + '" class="px-2 bg-stone-50 hover:bg-stone-100 border-r border-stone-200">↑</button>' +
+            '<button data-move="down" data-id="' + p.id + '" class="px-2 bg-stone-50 hover:bg-stone-100 border-r border-stone-200">↓</button>' +
             '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-stone-100 hover:bg-stone-200 text-stone-800 py-1.5">🗑 삭제</button>' +
           '</div>' +
         '</div></div>';
@@ -334,6 +364,27 @@
       return true;
     }
 
+    // ── 장소 순서 ↑↓: 같은 day 내 seq 스왑. null seq가 섞여 있으면 표시 순서대로 1..n 재부여 후 스왑.
+    async function movePlace(id, dir) {
+      const p = PLACES.find((x) => String(x.id) === String(id));
+      if (!p) return;
+      let dayItems = PLACES.filter((x) => String(x.day) === String(p.day))
+        .slice().sort((a, b) => (a.seq ?? 1e9) - (b.seq ?? 1e9));
+      if (dayItems.some((x) => x.seq == null)) {
+        for (let i = 0; i < dayItems.length; i++) {
+          const seq = i + 1;
+          if (dayItems[i].seq !== seq) await crud('places', 'update', { id: dayItems[i].id, seq });
+          dayItems[i] = { ...dayItems[i], seq };
+        }
+      }
+      const idx = dayItems.findIndex((x) => String(x.id) === String(id));
+      const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+      if (idx < 0 || swapIdx < 0 || swapIdx >= dayItems.length) return;
+      const a = dayItems[idx], b = dayItems[swapIdx];
+      await crud('places', 'update', { id: a.id, seq: b.seq });
+      await crud('places', 'update', { id: b.id, seq: a.seq });
+    }
+
     document.body.addEventListener('click', async (e) => {
       const del = e.target.closest('[data-del]');
       if (del) { if (confirm('삭제할까요?')) await crud(del.dataset.del, 'delete', { id: del.dataset.id }); return; }
@@ -346,6 +397,8 @@
       }
       const ck = e.target.closest('[data-ck-toggle]');
       if (ck) await crud('checklist', 'update', { id: ck.dataset.ckToggle, done: ck.dataset.done === 'true' });
+      const mv = e.target.closest('[data-move]');
+      if (mv) { await movePlace(mv.dataset.id, mv.dataset.move); return; }
       const fx = e.target.closest('.fix-loc');
       if (fx) {
         fixTargetId = fx.dataset.id;
@@ -456,6 +509,15 @@
         kakaoJsKey: window.ENV?.KAKAO_JS_KEY,
         googleKey: window.ENV?.MAPS_KEY,
         dayColor: (day) => dayMeta(day).color,
+        onPinClick: (p) => {
+          showTab('plan');
+          const el = document.querySelector('[data-place-card="' + p.id + '"]');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('ring-2', 'ring-amber-500');
+            setTimeout(() => el.classList.remove('ring-2', 'ring-amber-500'), 2000);
+          }
+        },
       });
       if (!tripMap) { $('map-note').textContent = '지도 키 미설정 (config.js)'; return; }
       tripMap.setData(PLACES);
@@ -668,12 +730,44 @@
     $('qa-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') qaSend(); });
 
     // ── 기타
-    $('share').onclick = () => {
-      navigator.clipboard.writeText(location.origin + '/t/' + token);
-      $('share').textContent = '✅ 복사됨';
-      setTimeout(() => { $('share').textContent = '📋 링크 복사'; }, 1500);
+    if (navigator.share) $('share').textContent = '📤 공유';
+    $('share').onclick = async () => {
+      const text = location.origin + '/t/' + token;
+      if (navigator.share) {
+        try { await navigator.share({ text }); } catch {}
+      } else {
+        navigator.clipboard.writeText(text);
+        $('share').textContent = '✅ 복사됨';
+        setTimeout(() => { $('share').textContent = '📋 링크 복사'; }, 1500);
+      }
     };
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    // ── PWA 설치 배너
+    let deferredPrompt = null;
+    function hidePwaBanner() {
+      $('pwa-banner').classList.add('hidden');
+      $('chatbot-wrap').classList.remove('bottom-20');
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!localStorage.getItem('it_pwa_dismissed')) {
+        $('pwa-banner').classList.remove('hidden');
+        $('chatbot-wrap').classList.add('bottom-20');
+      }
+    });
+    $('pwa-install').onclick = () => {
+      if (deferredPrompt) deferredPrompt.prompt();
+      track('pwa_banner', { action: 'install' });
+      hidePwaBanner();
+      deferredPrompt = null;
+    };
+    $('pwa-later').onclick = () => {
+      localStorage.setItem('it_pwa_dismissed', '1');
+      track('pwa_banner', { action: 'later' });
+      hidePwaBanner();
+    };
 
     // ── 비밀번호 변경 (세션만으로 허용 — 분실 구제, 상세 근거는 change-password.ts 참고)
     const closePwModal = () => {
@@ -745,6 +839,7 @@
     await load(true);
     initMap();
     resolveAllCoords();
+    heartbeat();
   </script>
 </body>
 </html>
