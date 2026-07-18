@@ -29,6 +29,7 @@
         <div class="text-right shrink-0">
           <button id="share" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-2">📋 링크 복사</button>
           <p id="online" class="mt-2 text-xs text-amber-100/80"></p>
+          <button id="btn-pw" class="mt-1 text-xs text-amber-100/70 hover:text-white underline">🔒 비밀번호 변경</button>
         </div>
       </div>
       <div id="hdr-widgets" class="mt-3 pt-3 border-t border-white/20 flex flex-col sm:flex-row gap-2 text-sm">
@@ -133,6 +134,20 @@
           <button type="submit" class="flex-1 py-2 bg-amber-950 hover:bg-amber-900 text-white font-bold">저장</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 비밀번호 변경 모달 -->
+  <div id="pw-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white shadow p-5 w-full max-w-sm">
+      <h2 class="text-lg font-black mb-3">🔒 비밀번호 변경</h2>
+      <input id="pw-new" type="password" placeholder="새 비밀번호 (4자 이상)" minlength="4" class="w-full border-2 border-amber-200 px-3 py-2 mb-2 focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <input id="pw-new2" type="password" placeholder="새 비밀번호 확인" class="w-full border-2 border-amber-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <p id="pw-err" class="hidden text-sm text-red-600 mt-2"></p>
+      <div class="flex mt-3">
+        <button id="pw-cancel" class="flex-1 py-2 bg-stone-100 hover:bg-stone-200 font-bold border-r border-stone-300">취소</button>
+        <button id="pw-save" class="flex-1 py-2 bg-amber-950 hover:bg-amber-900 text-white font-bold">변경</button>
+      </div>
     </div>
   </div>
 
@@ -659,6 +674,40 @@
       setTimeout(() => { $('share').textContent = '📋 링크 복사'; }, 1500);
     };
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    // ── 비밀번호 변경 (세션만으로 허용 — 분실 구제, 상세 근거는 change-password.ts 참고)
+    const closePwModal = () => {
+      $('pw-modal').classList.add('hidden'); $('pw-modal').classList.remove('flex');
+      $('pw-new').value = ''; $('pw-new2').value = ''; $('pw-err').classList.add('hidden');
+    };
+    $('btn-pw').onclick = () => {
+      $('pw-err').classList.add('hidden');
+      $('pw-modal').classList.remove('hidden'); $('pw-modal').classList.add('flex');
+      $('pw-new').focus();
+    };
+    $('pw-cancel').onclick = closePwModal;
+    $('pw-save').onclick = async () => {
+      const pw1 = $('pw-new').value, pw2 = $('pw-new2').value;
+      const showErr = (msg) => { $('pw-err').textContent = msg; $('pw-err').classList.remove('hidden'); };
+      if (pw1.length < 4) return showErr('비밀번호는 4자 이상이어야 해요');
+      if (pw1 !== pw2) return showErr('비밀번호가 일치하지 않아요');
+      $('pw-save').disabled = true;
+      try {
+        const r = await fetch('/api/trip/change-password', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, password: pw1 }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) return showErr(d.error || 'HTTP ' + r.status);
+        track('password_changed');
+        closePwModal();
+        alert('변경됐어요! 동행자에게 새 비밀번호를 알려주세요 — 기존 접속자는 유지되지만 새로 입장하려면 새 비번이 필요해요.');
+      } catch (e) {
+        showErr('❌ ' + e.message);
+      } finally {
+        $('pw-save').disabled = false;
+      }
+    };
 
     // ── 위치 미확인 전량 해소: geocode-more를 페이지 단위로 순회하고, 그래도 남으면 번역 재시도 1회
     function setGeoNote(msg) { const el = $('geo-note'); if (el) el.textContent = msg; }
