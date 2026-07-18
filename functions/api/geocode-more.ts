@@ -2,7 +2,7 @@
 // 나눠 처리하는 페이지네이션 엔드포인트. 클라이언트가 remaining > 0인 동안 반복 호출한다.
 import { Env, admin, json, getLiveTrip } from '../lib/supa';
 import { verifySession, getCookie, sessionCookieName } from '../lib/session';
-import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable } from '../lib/geocode';
+import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic } from '../lib/geocode';
 
 interface SessEnv extends Env { SESSION_SECRET: string; }
 
@@ -43,5 +43,14 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     if (!upErr) resolved++;
   }
 
-  return json({ processed: batch.length, resolved, remaining: candidates.length - resolved });
+  // destination 문자열 휴리스틱이 놓친 경우, 지금까지 채워진 좌표 전체의 다수결로 국내/해외를 재판정한다.
+  let domesticCorrected = false;
+  const { data: allPlaces } = await db.from('places').select('lat, lng').eq('trip_id', trip.id).not('lat', 'is', null);
+  const majority = majorityDomestic(allPlaces || []);
+  if (majority !== null && majority !== trip.is_domestic) {
+    const { error: corrErr } = await db.from('trips').update({ is_domestic: majority }).eq('id', trip.id);
+    if (!corrErr) domesticCorrected = true;
+  }
+
+  return json({ processed: batch.length, resolved, remaining: candidates.length - resolved, domesticCorrected });
 };

@@ -2,7 +2,7 @@ import { Env, admin, json } from '../lib/supa';
 // @ts-ignore - 기존 ESM 파서 (타입 없음)
 import { parseTripMd, validateTripMd } from '../lib/trip-md-parser.mjs';
 import { isDomestic } from '../lib/gemini';
-import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable } from '../lib/geocode';
+import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic } from '../lib/geocode';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
@@ -55,6 +55,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       if (g) { p.lat = g.lat; p.lng = g.lng; }
       else warnings.push(`좌표 미확인: ${p.name}`);
     }
+  }
+
+  // destination 문자열 휴리스틱(isDomestic)이 놓친 경우, 실제 지오코딩된 좌표의 다수결로 교정한다.
+  const majority = majorityDomestic(places);
+  if (majority !== null && majority !== domestic) {
+    await db.from('trips').update({ is_domestic: majority }).eq('id', tripId);
   }
 
   if (places.length) {

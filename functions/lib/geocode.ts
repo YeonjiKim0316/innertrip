@@ -42,6 +42,23 @@ export function parenAltName(name: string): string | null {
   return alt.length >= 2 ? alt : null;
 }
 
+// 한국 대략 bbox: lat 33~39, lng 124~132
+export function isKoreaCoord(lat: number, lng: number): boolean {
+  return lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132;
+}
+
+// 좌표 있는 장소들의 다수결로 국내 여부 판정한다.
+// destination 문자열 휴리스틱(ABROAD_HINTS/KR_HINTS)이 놓친 경우를 실제 좌표로 교정하는 용도.
+// 유효 좌표(숫자로 파싱 가능한 lat/lng) 2개 미만이면 판단을 보류하고 null을 반환한다.
+export function majorityDomestic(places: { lat: any; lng: any }[]): boolean | null {
+  const valid = places
+    .map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) }))
+    .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  if (valid.length < 2) return null;
+  const koreaCount = valid.filter((p) => isKoreaCoord(p.lat, p.lng)).length;
+  return koreaCount / valid.length > 0.5;
+}
+
 // 지오코딩 대상이 아닌 행: 이동 경로 표기, 자유시간, 현지 식당처럼 실존 좌표가 없는 게 정상인 항목.
 // true면 지오코딩을 시도하지 않고 조용히 건너뛴다(경고/미확인 표시 없음).
 export function isNonGeocodable(name: string, kind?: string): boolean {
