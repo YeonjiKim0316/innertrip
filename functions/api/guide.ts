@@ -354,7 +354,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
 
   await db.from('chat_logs').insert([
     { trip_id: trip.id, role: 'user', content: maskPii(question) },
-    { trip_id: trip.id, role: 'assistant', content: answer },
+    { trip_id: trip.id, role: 'assistant', content: answer, tools: calledTools.join(',') || null },
   ]);
 
   // tools: 진단용 — 어떤 도구가 실제 호출됐는지. 클라이언트는 무시해도 됨.

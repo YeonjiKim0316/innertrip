@@ -73,6 +73,17 @@
         </div>
       </div>
     </section>
+
+    <!-- 화면 3: 대화 로그 모달 -->
+    <div id="logs-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3">
+      <div class="mt-card w-full max-w-lg max-h-[85vh] flex flex-col">
+        <div class="p-4 border-b border-[#EEEEEE] flex justify-between items-center">
+          <h3 class="font-black">💬 대화 로그 <span id="logs-title" class="text-xs text-[#757575] font-normal"></span></h3>
+          <button id="logs-close" class="mt-btn mt-btn-outline text-xs px-2 py-1">닫기</button>
+        </div>
+        <div id="logs-body" class="p-4 overflow-y-auto flex-1 space-y-3"></div>
+      </div>
+    </div>
   </main>
 
   <script>
@@ -151,7 +162,7 @@
     function fmtDate(d) { return d ? new Date(d).toLocaleString('ko-KR') : '-'; }
 
     function tripRow(t) {
-      return '<tr data-token="' + esc(t.trip_token) + '">' +
+      return '<tr data-token="' + esc(t.trip_token) + '" data-id="' + esc(t.id) + '">' +
         '<td class="p-2"><a class="text-[#FFC107] underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
         '<td class="p-2">' + esc(t.title || '-') + '</td>' +
         '<td class="p-2">' + esc(t.destination || '-') + (t.is_domestic ? ' 🇰🇷' : '') +
@@ -162,6 +173,7 @@
         '<td class="p-2 whitespace-nowrap">' +
           (t.is_sandbox ? '<button class="issue-btn mt-btn mt-btn-primary text-xs px-2 py-1 mr-1">발급</button>' : '') +
           '<button class="ext-btn mt-btn mt-btn-outline text-xs px-2 py-1 mr-1">+30일</button>' +
+          '<button class="logs-btn mt-btn mt-btn-outline text-xs px-2 py-1 mr-1">💬 로그</button>' +
           '<button class="del-btn mt-btn mt-btn-outline text-xs px-2 py-1 text-[#FF4E4E]">삭제</button>' +
         '</td></tr>';
     }
@@ -179,6 +191,48 @@
     async function loadAll() {
       await Promise.all([loadStats(), loadTrips()]);
     }
+
+    function fmtTime(d) { return d ? new Date(d).toLocaleString('ko-KR') : '-'; }
+
+    function logBubble(l) {
+      const isUser = l.role === 'user';
+      const align = isUser ? 'justify-end' : 'justify-start';
+      const bubbleColor = isUser ? 'bg-[#FFC107] text-[#333333]' : 'bg-[#FAFAFA] text-[#333333] border border-[#EEEEEE]';
+      const toolsBadge = (!isUser && l.tools)
+        ? '<div class="text-xs font-bold text-[#757575] mb-1">🔧 ' + esc(l.tools.split(',').join(', ')) + '</div>'
+        : '';
+      return '<div class="flex ' + align + '">' +
+        '<div class="max-w-[80%]">' +
+          toolsBadge +
+          '<div class="' + bubbleColor + ' rounded-[12px] px-3 py-2 text-sm whitespace-pre-wrap break-words">' + esc(l.content) + '</div>' +
+          '<div class="text-[10px] text-[#757575] mt-1 ' + (isUser ? 'text-right' : 'text-left') + '">' + fmtTime(l.created_at) + '</div>' +
+        '</div></div>';
+    }
+
+    function closeLogsModal() {
+      $('logs-modal').classList.add('hidden');
+      $('logs-body').innerHTML = '';
+    }
+
+    async function openLogsModal(tripId, title) {
+      $('logs-title').textContent = title ? '· ' + title : '';
+      $('logs-body').innerHTML = '<p class="text-[#757575] text-sm text-center py-8">불러오는 중…</p>';
+      $('logs-modal').classList.remove('hidden');
+      const r = await api('/api/admin/logs?trip_id=' + encodeURIComponent(tripId));
+      if (!r || r.error) {
+        $('logs-body').innerHTML = '<p class="text-red-600 text-sm text-center py-8">' + esc(r?.error || '조회 실패') + '</p>';
+        return;
+      }
+      const logs = r.logs || [];
+      if (!logs.length) {
+        $('logs-body').innerHTML = '<p class="text-[#757575] text-sm text-center py-8">대화 기록이 없어요</p>';
+        return;
+      }
+      $('logs-body').innerHTML = logs.map(logBubble).join('');
+    }
+
+    $('logs-close').addEventListener('click', closeLogsModal);
+    $('logs-modal').addEventListener('click', (e) => { if (e.target === $('logs-modal')) closeLogsModal(); });
 
     $('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -215,6 +269,13 @@
       const row = e.target.closest('tr');
       if (!row) return;
       const token = row.dataset.token;
+      const id = row.dataset.id;
+
+      if (e.target.classList.contains('logs-btn')) {
+        const rowData = (window.__trips || []).find((x) => x.trip_token === token);
+        openLogsModal(id, rowData?.title || rowData?.destination || token);
+        return;
+      }
 
       if (e.target.classList.contains('issue-btn')) {
         if (!confirm('이 카드를 무료 발급할까요?')) return;
