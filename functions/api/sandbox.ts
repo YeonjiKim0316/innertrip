@@ -2,7 +2,7 @@ import { Env, admin, json } from '../lib/supa';
 // @ts-ignore - 기존 ESM 파서 (타입 없음)
 import { parseTripMd, validateTripMd } from '../lib/trip-md-parser.mjs';
 import { isDomestic } from '../lib/gemini';
-import { geocodeOne, geocodeArea, GeoBudget } from '../lib/geocode';
+import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable } from '../lib/geocode';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
@@ -24,6 +24,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     is_domestic: domestic,
     start_date: /^\d{4}-\d{2}-\d{2}$/.test(data.trip.start || '') ? data.trip.start : null,
     end_date: /^\d{4}-\d{2}-\d{2}$/.test(data.trip.end || '') ? data.trip.end : null,
+    meta: {
+      hotel: data.trip.hotel || null, flights: data.trip.flights || null,
+      nights: data.trip.nights || null, people: data.trip.people || null,
+      fx_note: data.trip.fx_note || null, budget_total: data.trip.budget_total || null,
+    },
   }).eq('id', tripId);
   if (upErr) return json({ error: 'trip 업데이트 실패: ' + upErr.message }, 500);
 
@@ -40,7 +45,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   // 좌표 없는 곳 지오코딩. AI 챗 경로는 verifier가 이미 채웠으므로 대개 여기서 할 일이 없다.
   // md 직접 입력(B2B) 경로에선 여기가 유일한 지오코딩 지점 → 상한 8건.
   const dest = data.trip.destination || '';
-  const needGeo = places.filter((p: any) => p.lat == null).slice(0, 8);
+  const needGeo = places.filter((p: any) => p.lat == null && !isNonGeocodable(p.name, p.kind)).slice(0, 8);
   if (needGeo.length) {
     // Cloudflare Workers 무료 플랜 subrequest 50개 제한 대비 — 지오코딩 fetch 예산 상한
     const budget: GeoBudget = { left: 20 };

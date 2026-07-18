@@ -31,6 +31,27 @@ export function cleanPlaceName(name: string): string {
   return clean || name;
 }
 
+// 괄호 속 대체 검색어 추출: "쇤브룬 궁전 (Schönbrunn Palace)" → "Schönbrunn Palace"
+// 해외 지명은 한글 표기가 지도 검색에서 실패하는 경우가 많은데, 괄호 속 영문명이 최고의 폴백 검색어가 된다.
+// cleanPlaceName은 괄호를 버리므로, 원본 name에서 별도로 뽑아 써야 한다.
+export function parenAltName(name: string): string | null {
+  if (!name) return null;
+  const m = name.match(/[(（]([^)）]+)[)）]/);
+  if (!m) return null;
+  const alt = m[1].trim();
+  return alt.length >= 2 ? alt : null;
+}
+
+// 지오코딩 대상이 아닌 행: 이동 경로 표기, 자유시간, 현지 식당처럼 실존 좌표가 없는 게 정상인 항목.
+// true면 지오코딩을 시도하지 않고 조용히 건너뛴다(경고/미확인 표시 없음).
+export function isNonGeocodable(name: string, kind?: string): boolean {
+  if (!name) return false;
+  if (name.includes('->') || name.includes('→')) return true;
+  if (/현지\s*식당|현지식|자유\s*시간|자유일정|시내\s*관광|기내|선택\s*관광/.test(name)) return true;
+  if (kind === 'transport' && /이동|출발|도착/.test(name)) return true;
+  return false;
+}
+
 async function cacheGet(db: any, key: string): Promise<Coord | null> {
   if (!db) return null;
   try {
@@ -107,7 +128,8 @@ export async function geocodeArea(
 
 // 장소 1건. 장소당 최대 3회 시도:
 //   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → nominatim(`${clean}, ${destination}`)
-//   해외: nominatim(`${clean}, ${destination}`) 1회만
+//   해외: destination에 콤마 있으면(다국가 표기) nominatim(clean) → 실패 시 괄호 속 대체 검색어(altName) → 그래도 실패면 nominatim(`${clean}, 첫 국가`)
+//         콤마 없으면 nominatim(`${clean}, ${destination}`) → 실패 시 altName
 // db(supabase client)를 넘기면 geocode_cache를 먼저 조회하고, 새로 찾은 결과는 캐시에 남긴다.
 export async function geocodeOne(
   name: string, destination: string, domestic: boolean, kakaoKey: string, center: Coord | null | undefined, budget: GeoBudget, db?: any,
@@ -133,8 +155,27 @@ export async function geocodeOne(
     }
   }
   if (!result) {
-    const n = await nominatim(budget, `${clean}, ${destination}`);
-    if (n) { result = n; provider = 'nominatim'; }
+    if (domestic) {
+      // 국내 경로는 기존 그대로 — 단발 nominatim 폴백
+      const n = await nominatim(budget, `${clean}, ${destination}`);
+      if (n) { result = n; provider = 'nominatim'; }
+    } else {
+      // 해외: 다국가 destination("오스트리아, 헝가리, 체코")은 접미사로 붙이면 쿼리가 오염되어
+      // 검색이 실패하므로, 콤마가 있으면 접미사 없이 먼저 시도한다.
+      const hasComma = destination.includes(',');
+      let n: Coord | null = hasComma
+        ? await nominatim(budget, clean)
+        : await nominatim(budget, `${clean}, ${destination}`);
+      if (!n) {
+        const alt = parenAltName(name);
+        if (alt) n = await nominatim(budget, alt);
+      }
+      if (!n && hasComma) {
+        const firstCountry = destination.split(',')[0].trim();
+        n = await nominatim(budget, `${clean}, ${firstCountry}`);
+      }
+      if (n) { result = n; provider = 'nominatim'; }
+    }
   }
   if (result) await cacheSet(db, key, result, provider);
   return result;

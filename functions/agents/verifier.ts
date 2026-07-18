@@ -4,7 +4,7 @@
 // 2차: 못 찾은 장소만 모아 LLM 1회 재질의
 // 하지 말 것: 못 찾은 장소를 조용히 삭제하지 않는다 (사용자에게 표시)
 import { callGemini } from '../lib/gemini';
-import { geocodeOne, geocodeArea, Coord, GeoBudget } from '../lib/geocode';
+import { geocodeOne, geocodeArea, Coord, GeoBudget, isNonGeocodable } from '../lib/geocode';
 
 export interface VerifyReport {
   total: number;
@@ -79,7 +79,7 @@ export async function runVerifier(
   const t = parsePlacesTable(md);
   if (!t) return { md, report };
 
-  const ni = idx(t.header, '장소'), lai = idx(t.header, '위도'), lni = idx(t.header, '경도'), mi = idx(t.header, '메모');
+  const ni = idx(t.header, '장소'), lai = idx(t.header, '위도'), lni = idx(t.header, '경도'), mi = idx(t.header, '메모'), ki = idx(t.header, '종류');
   if (ni < 0 || lai < 0 || lni < 0) return { md, report };
 
   const rows = t.rows.map((r) => [...r.cells]);
@@ -99,6 +99,7 @@ export async function runVerifier(
     const name = rows[i][ni];
     if (!name) continue;
     if (rows[i][lai] && rows[i][lni]) { report.alreadyHad++; continue; }
+    if (isNonGeocodable(name, ki >= 0 ? rows[i][ki] : undefined)) continue;
     const g = await geocodeOne(name, destination, domestic, kakaoKey, center, budget, db);
     if (g) {
       rows[i][lai] = String(g.lat);
