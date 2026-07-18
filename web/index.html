@@ -126,7 +126,7 @@
           if (v) {
             const parts = [`장소 ${v.total}곳 중 ${v.alreadyHad + v.geocoded + v.replaced}곳 위치 확인`];
             if (v.replaced) parts.push(`${v.replaced}곳 대체 추천`);
-            if (v.unresolved && v.unresolved.length) parts.push(`${v.unresolved.length}곳 미확인`);
+            if (v.unresolved && v.unresolved.length) parts.push(`${v.unresolved.length}곳은 미리보기에서 자동 보완`);
             $('verify-note').textContent = '🔍 ' + parts.join(' · ');
           }
         }

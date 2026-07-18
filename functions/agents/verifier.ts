@@ -114,14 +114,14 @@ export async function runVerifier(
   if (missing.length) {
     const names = missing.map((i) => rows[i][ni]);
     try {
-      const prompt = `당신은 여행지 장소 검증자입니다. 지도에서 찾지 못한 장소를 실존하는 장소로 교체합니다.
+      const prompt = `당신은 여행지 장소 검증자입니다. 지도에서 찾지 못한 장소를 처리합니다.
 
-규칙:
-- 각 장소를 "${destination}" 지역에 실제로 있고 지도에서 검색되는 비슷한 성격의 장소로 교체하세요
-- 확실한 대안이 없으면 원래 이름을 그대로 두세요 (지어내지 마세요)
-- 출력은 아래 JSON 배열 형식만. 설명 금지.
+각 장소에 대해 둘 중 하나를 하세요:
+1. 이름이 실존 장소인데 표기 때문에 검색이 안 되는 경우 → searchName에 지도(OpenStreetMap/카카오맵)에서 검색되는 정식 명칭을 쓰세요 (해외면 현지어/영어, 국내면 정식 상호). old와 new는 같게 두세요.
+2. 실존이 불확실한 경우 → new에 "${destination}" 지역의 실존 대체 장소를 쓰고 searchName에도 그 정식 명칭을 쓰세요.
 
-[{"old":"원래이름","new":"교체할이름"}]`;
+확실한 답이 없으면 항목을 생략하세요 (지어내지 마세요).
+출력은 JSON 배열만: [{"old":"원래이름","new":"표시할이름","searchName":"검색용명칭"}]`;
       const res = await callGemini(
         geminiKey,
         [{ role: 'user', content: `못 찾은 장소: ${JSON.stringify(names)}` }],
@@ -130,19 +130,25 @@ export async function runVerifier(
       );
       report.llmCalls++;
       const m = res.match(/\[[\s\S]*\]/);
-      const pairs: { old: string; new: string }[] = m ? JSON.parse(m[0]) : [];
+      const pairs: { old: string; new: string; searchName?: string }[] = m ? JSON.parse(m[0]) : [];
 
       for (const i of missing) {
         const orig = rows[i][ni];
-        const hit = pairs.find((p) => p.old === orig && p.new && p.new !== orig);
+        const hit = pairs.find((p) => p.old === orig);
         if (!hit) continue;
-        const g = await geocodeOne(hit.new, destination, domestic, kakaoKey, center, budget, db);
+        const query = hit.searchName || hit.new || orig;
+        const g = await geocodeOne(query, destination, domestic, kakaoKey, center, budget, db);
         if (g) {
-          rows[i][ni] = hit.new;
+          const renamed = hit.new && hit.new !== orig;
+          rows[i][ni] = renamed ? hit.new : orig;
           rows[i][lai] = String(g.lat);
           rows[i][lni] = String(g.lng);
-          if (mi >= 0) rows[i][mi] = (rows[i][mi] ? rows[i][mi] + ' · ' : '') + `${orig} 대신 추천`;
-          report.replaced++;
+          if (renamed) {
+            if (mi >= 0) rows[i][mi] = (rows[i][mi] ? rows[i][mi] + ' · ' : '') + `${orig} 대신 추천`;
+            report.replaced++;
+          } else {
+            report.geocoded++;
+          }
         }
       }
     } catch (e) {
