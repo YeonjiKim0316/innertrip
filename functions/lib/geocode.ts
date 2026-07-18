@@ -3,7 +3,9 @@ export interface Coord { lat: number; lng: number; }
 
 // Cloudflare Workers 무료 플랜은 invocation당 subrequest(fetch) 50개 제한.
 // 지오코딩은 장소 수만큼 fetch가 늘어나므로, 호출 전체에 걸친 fetch 예산을 공유해서 상한을 건다.
-export interface GeoBudget { left: number; kakaoDown?: boolean; }
+// deadline(epoch ms)을 넘기면 left가 남아있어도 fetch를 중단한다 — Safari가 fetch를 끊는
+// wall-clock 한도(60초) 안에서 planner LLM 몫을 남겨두기 위한 벽시계 상한.
+export interface GeoBudget { left: number; kakaoDown?: boolean; deadline?: number; }
 
 const CACHE_TABLE = 'geocode_cache';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30일 — purge_expired_trips에서도 같은 기간으로 삭제
@@ -97,6 +99,74 @@ async function cacheSet(db: any, key: string, coord: Coord, provider: string): P
   } catch { /* 캐시 기록 실패는 치명적이지 않다 — 다음 호출에서 다시 시도 */ }
 }
 
+// 배치 캐시. Workers 무료 플랜은 invocation당 subrequest(fetch) 50개 제한인데,
+// 개별 cacheGet/cacheSet은 장소당 DB fetch 2회를 쓴다 — 20곳이면 그것만으로 40개를 먹어
+// verifier 2차 LLM 재질의(geocodeOne 재호출)까지 쓸 여유가 없어진다.
+// cachePreload로 필요한 키를 한 번에 읽어두고(hits), 새로 찾은 결과는 즉시 DB에 쓰지 않고
+// pending에 모아뒀다가 cacheFlush로 한 번에 upsert한다 — invocation당 DB fetch를 2회로 줄인다.
+export interface GeoCache {
+  hits: Map<string, Coord | 'miss'>;     // 프리로드 결과 + 이번 invocation에서 새로 찾은 결과
+  pending: { key: string; lat: number; lng: number; provider: string }[]; // flush 대기 중인 신규 결과
+}
+
+export async function cachePreload(db: any, keys: string[]): Promise<GeoCache> {
+  const cache: GeoCache = { hits: new Map(), pending: [] };
+  if (!db || !keys.length) return cache;
+  try {
+    const cutoff = new Date(Date.now() - CACHE_TTL_MS).toISOString();
+    const { data } = await db.from(CACHE_TABLE).select('key,lat,lng,provider,created_at')
+      .in('key', keys).gte('created_at', cutoff);
+    for (const row of data || []) {
+      if (row.provider === 'miss') {
+        const age = Date.now() - new Date(row.created_at).getTime();
+        if (age <= MISS_TTL_MS) cache.hits.set(row.key, 'miss');
+        // 24시간 지난 miss는 만료 취급 — hits에 넣지 않아 재조회(fetch)하게 둔다
+      } else {
+        cache.hits.set(row.key, { lat: Number(row.lat), lng: Number(row.lng) });
+      }
+    }
+  } catch { /* 프리로드 실패는 치명적이지 않다 — hits가 비어있으면 개별 fetch로 폴백된다 */ }
+  return cache;
+}
+
+export async function cacheFlush(db: any, cache: GeoCache): Promise<void> {
+  if (!db || !cache.pending.length) return;
+  try {
+    await db.from(CACHE_TABLE).upsert(cache.pending);
+  } catch { /* 캐시 기록 실패는 치명적이지 않다 — 다음 호출에서 다시 시도 */ }
+}
+
+// cache가 있으면 개별 DB 호출 없이 cache.hits만 본다. cache가 없으면 기존 cacheGet(db,·)로 폴백한다.
+async function cacheLookup(db: any, cache: GeoCache | undefined, key: string): Promise<Coord | 'miss' | null> {
+  if (cache) {
+    const hit = cache.hits.get(key);
+    return hit === undefined ? null : hit;
+  }
+  return cacheGet(db, key);
+}
+
+// cache가 있으면 hits+pending에만 기록하고(개별 upsert 없음) cacheFlush가 나중에 한 번에 반영한다.
+// cache가 없으면 기존 cacheSet(db,·)으로 즉시 upsert한다(하위 호환).
+async function cacheStore(
+  db: any, cache: GeoCache | undefined, key: string, result: Coord | null, provider: string, attempted: boolean,
+): Promise<void> {
+  if (result) {
+    if (cache) {
+      cache.hits.set(key, result);
+      cache.pending.push({ key, lat: result.lat, lng: result.lng, provider });
+    } else {
+      await cacheSet(db, key, result, provider);
+    }
+  } else if (attempted) {
+    if (cache) {
+      cache.hits.set(key, 'miss');
+      cache.pending.push({ key, lat: MISS_COORD.lat, lng: MISS_COORD.lng, provider: 'miss' });
+    } else {
+      await cacheSet(db, key, MISS_COORD, 'miss');
+    }
+  }
+}
+
 // 카카오 연속 호출 버스트가 rate limit("API limit has been exceeded")을 유발하는 것으로 진단됨
 // (월 사용량 103/30만인데 차단 — 총량이 아니라 순간 속도 문제). 호출 간 최소 간격을 보장한다.
 let lastKakaoCall = 0;
@@ -105,6 +175,7 @@ const KAKAO_MIN_INTERVAL_MS = 250;
 async function kakaoSearch(budget: GeoBudget, query: string, kakaoKey: string, center?: Coord): Promise<Coord | null> {
   if (budget.kakaoDown) return null;
   if (budget.left <= 0) return null;
+  if (budget.deadline && Date.now() > budget.deadline) return null;
   if (!kakaoKey) return null;
   const wait = lastKakaoCall + KAKAO_MIN_INTERVAL_MS - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -125,6 +196,7 @@ async function kakaoSearch(budget: GeoBudget, query: string, kakaoKey: string, c
 
 async function nominatim(budget: GeoBudget, query: string): Promise<Coord | null> {
   if (budget.left <= 0) return null;
+  if (budget.deadline && Date.now() > budget.deadline) return null;
   try {
     budget.left--;
     const r = await fetch(
@@ -139,12 +211,13 @@ async function nominatim(budget: GeoBudget, query: string): Promise<Coord | null
 
 // 목적지 문자열 → 중심 좌표. "강원도 양양, 대한민국" 같은 긴 표현도 처리.
 // db(supabase client)를 넘기면 geocode_cache를 먼저 조회해 전 사용자에 걸쳐 재검색을 줄인다.
+// cache(GeoCache)를 넘기면 개별 DB 호출 대신 배치 프리로드된 hits/pending만 쓴다(호출자가 cacheFlush로 반영).
 export async function geocodeArea(
-  destination: string, domestic: boolean, kakaoKey: string, budget: GeoBudget, db?: any,
+  destination: string, domestic: boolean, kakaoKey: string, budget: GeoBudget, db?: any, cache?: GeoCache,
 ): Promise<Coord | null> {
   if (!destination) return null;
   const key = cacheKey('__area__', destination);
-  const cached = await cacheGet(db, key);
+  const cached = await cacheLookup(db, cache, key);
   if (cached === 'miss') return null;
   if (cached) return cached;
 
@@ -154,7 +227,7 @@ export async function geocodeArea(
   let attempted = false;
   // 실제로 fetch를 시도했는지(예산 소진/카카오 다운으로 건너뛴 게 아닌지) 판별용.
   // 이 값이 true인 경로를 하나라도 거쳤을 때만 실패를 캐시에 남긴다 — "진짜 실패"만 기억한다.
-  const willAttempt = () => budget.left > 0 && !budget.kakaoDown;
+  const willAttempt = () => budget.left > 0 && !budget.kakaoDown && !(budget.deadline && Date.now() > budget.deadline);
   if (domestic) {
     if (willAttempt()) attempted = true;
     const k = (await kakaoSearch(budget, clean, kakaoKey)) || (await kakaoSearch(budget, clean.split(/[\s,]+/).pop() || clean, kakaoKey));
@@ -165,28 +238,25 @@ export async function geocodeArea(
     const n = await nominatim(budget, destination);
     if (n) { result = n; provider = 'nominatim'; }
   }
-  if (result) {
-    await cacheSet(db, key, result, provider);
-  } else if (attempted) {
-    await cacheSet(db, key, MISS_COORD, 'miss');
-  }
+  await cacheStore(db, cache, key, result, provider, attempted);
   return result;
 }
 
-// 장소 1건. 장소당 최대 3회 시도:
-//   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → nominatim(`${clean}, ${destination}`)
+// 장소 1건. 장소당 최대 4회 시도:
+//   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → kakao(clean, 전국) → nominatim(`${clean}, ${destination}`)
 //   해외: destination에 콤마 있으면(다국가 표기) nominatim(clean) → 실패 시 괄호 속 대체 검색어(altName) → 그래도 실패면 nominatim(`${clean}, 첫 국가`)
 //         콤마 없으면 nominatim(`${clean}, ${destination}`) → 실패 시 altName
 // db(supabase client)를 넘기면 geocode_cache를 먼저 조회하고, 새로 찾은 결과는 캐시에 남긴다.
+// cache(GeoCache)를 넘기면 개별 DB 호출 대신 배치 프리로드된 hits/pending만 쓴다(호출자가 cacheFlush로 반영).
 export async function geocodeOne(
-  name: string, destination: string, domestic: boolean, kakaoKey: string, center: Coord | null | undefined, budget: GeoBudget, db?: any,
+  name: string, destination: string, domestic: boolean, kakaoKey: string, center: Coord | null | undefined, budget: GeoBudget, db?: any, cache?: GeoCache,
 ): Promise<Coord | null> {
   if (!name) return null;
   const area = destination.replace(/,?\s*(대한민국|한국|South Korea|Korea)\s*$/i, '').trim();
   const clean = cleanPlaceName(name);
 
   const key = cacheKey(clean, destination);
-  const cached = await cacheGet(db, key);
+  const cached = await cacheLookup(db, cache, key);
   if (cached === 'miss') return null;
   if (cached) return cached;
 
@@ -195,7 +265,7 @@ export async function geocodeOne(
   let attempted = false;
   // 실제로 fetch를 시도했는지(예산 소진/카카오 다운으로 건너뛴 게 아닌지) 판별용.
   // 이 값이 true인 경로를 하나라도 거쳤을 때만 실패를 캐시에 남긴다 — "진짜 실패"만 기억한다.
-  const willAttempt = () => budget.left > 0 && !budget.kakaoDown;
+  const willAttempt = () => budget.left > 0 && !budget.kakaoDown && !(budget.deadline && Date.now() > budget.deadline);
   if (domestic && kakaoKey) {
     if (center) {
       if (willAttempt()) attempted = true;
@@ -206,6 +276,14 @@ export async function geocodeOne(
       if (willAttempt()) attempted = true;
       const withArea = await kakaoSearch(budget, `${clean} ${area}`, kakaoKey);
       if (withArea) { result = withArea; provider = 'kakao'; }
+    }
+    if (!result) {
+      // 전국 검색(접미사·중심 없음): 집결지가 여행 목적지 반경 밖인 경우(예: 서울 "양재역"이
+      // 강원 여행 반경 밖) center+area 검색이 모두 실패한다. nominatim 가기 전 마지막으로 전국
+      // 범위 카카오 검색을 한 번 더 시도한다 — 장소당 최대 4회가 되지만 배치 캐시로 상쇄된다.
+      if (willAttempt()) attempted = true;
+      const nationwide = await kakaoSearch(budget, clean, kakaoKey);
+      if (nationwide) { result = nationwide; provider = 'kakao'; }
     }
   }
   if (!result) {
@@ -237,10 +315,6 @@ export async function geocodeOne(
       if (n) { result = n; provider = 'nominatim'; }
     }
   }
-  if (result) {
-    await cacheSet(db, key, result, provider);
-  } else if (attempted) {
-    await cacheSet(db, key, MISS_COORD, 'miss');
-  }
+  await cacheStore(db, cache, key, result, provider, attempted);
   return result;
 }

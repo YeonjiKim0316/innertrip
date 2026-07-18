@@ -241,18 +241,21 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     return json({ error: `AI 가이드는 하루 ${DAILY_LIMIT}회까지예요. 내일 다시 만나요!` }, 429);
   }
 
-  const [{ data: places }, { data: budget }, { data: checklist }] = await Promise.all([
+  const [{ data: places }, { data: budget }, { data: checklist }, { data: history }] = await Promise.all([
     db.from('places').select('*').eq('trip_id', trip.id).order('day').order('seq'),
     db.from('budget').select('*').eq('trip_id', trip.id),
     db.from('checklist').select('*').eq('trip_id', trip.id),
+    db.from('chat_logs').select('role,content').eq('trip_id', trip.id).order('created_at', { ascending: false }).limit(10),
   ]);
+  // 최근 대화 이력을 시간순으로 되돌려 LLM에 넘긴다 — 직전 대화를 기억하게 한다.
+  const histMsgs = (history || []).reverse().map((h: any) => ({ role: h.role, content: String(h.content).slice(0, 1000) }));
 
   let answer: string;
   let edited = false;
   try {
     const { text, toolCalls } = await callGeminiAgent(
       env.GEMINI_API_KEY,
-      [{ role: 'user', content: question }],
+      [...histMsgs, { role: 'user', content: question }],
       guidePrompt(trip, places || [], budget || [], checklist || []),
       TOOLS,
       (name, args) => execTool(db, trip, env.GEMINI_API_KEY, name, args),

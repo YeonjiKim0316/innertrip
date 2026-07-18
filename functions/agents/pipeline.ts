@@ -25,6 +25,7 @@ export async function runPipeline(
   db?: any,
 ): Promise<PipelineResult> {
   const agents = ['planner'];
+  const t0 = Date.now();
 
   // 1단계: 일정 설계
   const { reply, tripMd } = await runPlanner(geminiKey, messages);
@@ -47,17 +48,20 @@ export async function runPipeline(
   }
 
   // 동선 최적화 (이슈 있을 때만 LLM 1회)
-  try {
-    const opt = await runOptimizer(geminiKey, md);
-    if (opt.optimized) { md = opt.md; agents.push('optimizer'); }
-  } catch {}
+  // 이미 오래 걸린 요청에 LLM을 더 얹으면 Safari 60초 한도를 넘긴다 — 여유 있을 때만 실행.
+  if (Date.now() - t0 < 35_000) {
+    try {
+      const opt = await runOptimizer(geminiKey, md);
+      if (opt.optimized) { md = opt.md; agents.push('optimizer'); }
+    } catch {}
+  }
 
   // 3단계(조건부): 사용자가 명시 요청했을 때만
   const intents = detectIntents(messages);
-  if (intents.budget) {
+  if (intents.budget && Date.now() - t0 < 45_000) {
     try { md = await runBudgeter(geminiKey, md); agents.push('budgeter'); } catch {}
   }
-  if (intents.checklist) {
+  if (intents.checklist && Date.now() - t0 < 45_000) {
     try { md = await runChecker(geminiKey, md); agents.push('checker'); } catch {}
   }
 

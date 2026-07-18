@@ -103,10 +103,22 @@
       }, 8000);
       $('chat-send').disabled = true;
       try {
-        const r = await fetch('/api/chat', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: TOKEN, messages: HISTORY }),
-        });
+        let r;
+        try {
+          r = await fetch('/api/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: TOKEN, messages: HISTORY }),
+          });
+        } catch (netErr) {
+          // 네트워크 계층 실패(Safari "Load failed", Chrome "Failed to fetch")만 1회 자동 재시도.
+          // HTTP 4xx/5xx는 fetch가 정상적으로 resolve하므로 이 catch에 들어오지 않는다 — 재시도 대상 아님.
+          if (!(netErr instanceof TypeError)) throw netErr;
+          thinking.querySelector('div').textContent = '응답이 늦어지고 있어요 — 다시 시도 중...';
+          r = await fetch('/api/chat', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: TOKEN, messages: HISTORY }),
+          });
+        }
         const d = await r.json();
         clearInterval(stageTimer);
         thinking.remove();
