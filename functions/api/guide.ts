@@ -45,7 +45,7 @@ const TOOLS: GeminiTool[] = [
       type: 'object',
       properties: {
         name: { type: 'string', description: '장소명 (필수)' },
-        day: { type: 'number', description: '여행 몇 일차' },
+        day: { type: 'number', description: "여행 몇 일차. 0이면 일정이 아닌 후보 목록('장소' 탭)에 추가된다." },
         seq: { type: 'number', description: '그날 안에서의 순서' },
         kind: { type: 'string', enum: KINDS },
         time: { type: 'string', description: 'HH:mm 형식' },
@@ -136,8 +136,14 @@ const TOOLS: GeminiTool[] = [
 ];
 
 function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[]): string {
-  const lines = places.map((p) =>
+  // day===0은 일정이 아니라 '장소' 탭의 후보 목록 센티널 — 일정 줄과 섞이지 않도록 별도 섹션으로 분리
+  const isCandidate = (p: any) => p.day !== null && p.day !== undefined && p.day !== '' && Number(p.day) === 0;
+  const itinerary = places.filter((p) => !isCandidate(p));
+  const candidates = places.filter(isCandidate);
+  const lines = itinerary.map((p) =>
     `[id:${p.id}] Day${p.day ?? '?'}-${p.seq ?? '?'} [${p.kind}] ${p.name}${p.time ? ' (' + p.time + ')' : ''}${p.memo ? ' — ' + p.memo : ''}`);
+  const candidateLines = candidates.map((p) =>
+    `[id:${p.id}] [${p.kind}] ${p.name}${p.memo ? ' — ' + p.memo : ''}`);
   const budgetLines = budget.map((b) => `[id:${b.id}] ${b.item}: ${Number(b.amount).toLocaleString()}원${b.memo ? ' (' + b.memo + ')' : ''}`);
   const checklistLines = checklist.map((c) => `[id:${c.id}] ${c.done ? '[x]' : '[ ]'} ${c.text}`);
   const total = budget.reduce((s, b) => s + Number(b.amount || 0), 0);
@@ -149,6 +155,9 @@ function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[]):
 ## 일정 (각 줄 앞 [id:...]는 수정·삭제 시 사용할 id)
 ${lines.join('\n') || '(없음)'}
 
+## 후보 장소 (일정에 아직 넣지 않은 후보 — day:0, '장소' 탭에 표시됨)
+${candidateLines.join('\n') || '(없음)'}
+
 ## 예산
 ${budgetLines.join('\n') || '(없음)'}
 합계: ${total.toLocaleString()}원
@@ -157,6 +166,7 @@ ${budgetLines.join('\n') || '(없음)'}
 ${checklistLines.join('\n') || '(없음)'}
 
 규칙:
+- 사용자가 일정에 넣지 않고 후보로 저장하고 싶어하는 장소(맛집·명소 등)는 add_place에 day:0으로 추가하세요 — '장소' 탭의 후보 목록에 들어갑니다. 일정 추가와 명확히 구분하세요.
 - 일정에 있는 정보를 우선으로, 간결한 한국어로 답하세요
 - 운영시간·가격은 변동될 수 있음을 필요할 때 알리세요
 - 예약·결제는 대신할 수 없습니다

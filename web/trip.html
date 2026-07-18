@@ -66,7 +66,7 @@
 
     <nav id="tabs" class="flex text-xs sm:text-sm font-bold text-center mt-3">
       <button data-tab="plan" class="tabbtn flex-1 py-2.5 border-b-2 border-[#FFC107] text-[#FFC107]">🗓 일정</button>
-      <button data-tab="food" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🍽 맛집</button>
+      <button data-tab="food" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">📌 장소</button>
       <button data-tab="fx" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">💱 환율</button>
       <button data-tab="wx" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🌦 날씨</button>
       <button data-tab="prep" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🧳 준비</button>
@@ -108,9 +108,18 @@
       </div>
     </section>
 
-    <!-- 맛집 -->
+    <!-- 장소(후보군) -->
     <section data-sec="food" class="sec hidden mt-4">
-      <div id="food-list" class="grid gap-3 sm:grid-cols-2"></div>
+      <div class="mt-card p-2 lg:p-4 mb-3">
+        <h2 class="font-black text-sm lg:text-lg mb-1">🗺 후보 지도</h2>
+        <div id="cand-map" class="w-full border border-[#EEEEEE] rounded-[12px] overflow-hidden h-[40vh] lg:h-[380px]"></div>
+        <p id="cand-map-note" class="text-xs text-[#757575] mt-1"></p>
+      </div>
+      <div class="flex justify-between items-center mb-2 no-print">
+        <h2 class="font-black text-lg">📌 후보 장소</h2>
+        <button onclick="openEdit('places',{day:0})" class="mt-btn mt-btn-primary text-sm px-3 py-1.5">➕ 후보 추가</button>
+      </div>
+      <div id="cand-list" class="grid gap-3 sm:grid-cols-2"></div>
     </section>
 
     <!-- 환율 -->
@@ -223,7 +232,7 @@
   </div>
 
   <script type="module">
-    import { groupByDay, formatWon, dayMeta, budgetTotal, foodPlaces, placeHasCoords, mapsSearchUrl, placeMapUrl, escapeHtml as esc } from './render-helpers.mjs';
+    import { groupByDay, formatWon, dayMeta, budgetTotal, placeHasCoords, mapsSearchUrl, placeMapUrl, escapeHtml as esc } from './render-helpers.mjs';
     import { placeFormToPayload, budgetFormToPayload } from './edit-helpers.mjs';
     import { createTripMap } from './map-adapter.mjs';
 
@@ -231,6 +240,10 @@
     if (!token) location.href = '/';
     const $ = (id) => document.getElementById(id);
     const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
+    // 후보 센티널: day===0인 장소는 일정이 아니라 '장소' 탭의 후보 목록. day null/undefined는 기존처럼 "기타" 일정 그룹.
+    function isCandidate(p) { return p.day !== null && p.day !== undefined && p.day !== '' && Number(p.day) === 0; }
+    function candidatePlaces(list) { return (list || []).filter(isCandidate); }
+    function itineraryPlaces(list) { return (list || []).filter((p) => !isCandidate(p)); }
     let TRIP = {}, PLACES = [], BUDGET = [], CHECKLIST = [], curDay = 'all', curTab = 'plan';
     let lastJson = '';
     let editingTitle = false;
@@ -299,13 +312,13 @@
       $('h-sub').textContent = subText;
       if (TRIP.is_domestic) document.querySelector('[data-tab="fx"]').classList.add('hidden');
       renderOnline();
-      renderItinerary(); renderDayFilter(); renderFood(); renderBudget(); renderChecklist();
-      drawMarkers();
+      renderItinerary(); renderDayFilter(); renderCandidates(); renderBudget(); renderChecklist();
+      drawMarkers(); drawCandMarkers();
       if (first) {
         showTab(sessionStorage.getItem('it_tab_' + token) || 'plan');
         // day 필터 복원: 저장된 day가 더 이상 존재하지 않으면 'all'로 폴백
         const savedDay = sessionStorage.getItem('it_day_' + token);
-        const availDays = [...new Set(groupByDay(PLACES).map((g) => g.day))].filter((d) => d != null).map(String);
+        const availDays = [...new Set(groupByDay(itineraryPlaces(PLACES)).map((g) => g.day))].filter((d) => d != null).map(String);
         applyDayFilter(savedDay != null && (savedDay === 'all' || availDays.includes(savedDay)) ? savedDay : 'all');
         if (!TRIP.is_domestic) loadFx();
       }
@@ -337,7 +350,7 @@
     }
 
     function renderItinerary() {
-      const groups = groupByDay(PLACES);
+      const groups = groupByDay(itineraryPlaces(PLACES));
       $('itinerary').innerHTML = groups.length ? groups.map((g) => {
         const m = dayMeta(g.day);
         return '<div class="dayblock" data-day="' + (g.day ?? 'none') + '">' +
@@ -348,7 +361,7 @@
     }
 
     function renderDayFilter() {
-      const days = [...new Set(groupByDay(PLACES).map((g) => g.day))].filter((d) => d != null);
+      const days = [...new Set(groupByDay(itineraryPlaces(PLACES)).map((g) => g.day))].filter((d) => d != null);
       $('day-filter').innerHTML = ['all', ...days].map((d) =>
         '<button data-day="' + d + '" class="daybtn mt-chip shrink-0 px-3 py-1.5 text-xs' +
         (String(d) === String(curDay) ? ' mt-chip-on' : ' mt-chip-off') + '">' +
@@ -371,14 +384,25 @@
     }
     $('day-filter').onclick = (e) => { const b = e.target.closest('.daybtn'); if (b) applyDayFilter(b.dataset.day); };
 
-    // ── 맛집
-    function renderFood() {
-      const foods = foodPlaces(PLACES);
-      $('food-list').innerHTML = foods.length ? foods.map((p) =>
-        '<div class="mt-card p-4"><p class="font-bold">🍽 ' + esc(p.name) + '</p>' +
-        '<p class="text-sm text-[#757575] mt-1">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
-        '<a class="text-sky-700 underline text-sm" target="_blank" rel="noopener" href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '">📍 지도</a></div>'
-      ).join('') : '<p class="text-sm text-[#757575]">음식(kind=food) 항목이 없어요.</p>';
+    // ── 장소 후보 (day===0 센티널 — 일정에는 넣지 않고 후보만 모아둔 목록)
+    function candidateCard(p) {
+      const showBadge = !placeHasCoords(p) && !isNonGeo(p);
+      return '<div class="mt-card overflow-hidden" data-place-card="' + p.id + '">' +
+        '<div class="p-3">' +
+          '<p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
+          (showBadge ? ' <button class="fix-loc text-xs bg-[#FFB331]/20 hover:bg-[#FFB331]/30 px-1 rounded-[8px] font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>' : '') + '</p>' +
+          '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.memo || '') + '</p>' +
+          '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE] no-print">' +
+            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍 지도</a>' +
+            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️ 편집</button>' +
+            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#FAFAFA] hover:bg-[#ececed] text-[#757575] py-1.5">🗑 삭제</button>' +
+          '</div>' +
+        '</div></div>';
+    }
+    function renderCandidates() {
+      const cands = candidatePlaces(PLACES);
+      $('cand-list').innerHTML = cands.length ? cands.map(candidateCard).join('')
+        : '<p class="text-sm text-[#757575]">후보 장소가 없어요. ➕ 후보 추가로 넣어보세요.</p>';
     }
 
     // ── 예산 (spent = 실제 지출. budgetTotal 헬퍼는 amount 합만 내므로 지출 합은 여기서 직접 계산)
@@ -597,6 +621,11 @@
         b.classList.toggle('text-[#757575]', !on); b.classList.toggle('border-b', !on); b.classList.toggle('border-[#EEEEEE]', !on);
       });
       if (name === 'plan' && window._mapResize) setTimeout(window._mapResize, 60);
+      // 후보 지도는 첫 표시 시 lazy init (카카오 지도는 hidden 상태에서 만들면 깨짐) — 이후엔 relayout만
+      if (name === 'food') {
+        if (!candMap) initCandMap();
+        else setTimeout(() => candMap.relayout && candMap.relayout(), 60);
+      }
     }
     $('tabs').onclick = (e) => { const b = e.target.closest('.tabbtn'); if (b) showTab(b.dataset.tab); };
 
@@ -619,7 +648,7 @@
         },
       });
       if (!tripMap) { $('map-note').textContent = '지도 키 미설정 (config.js)'; return; }
-      tripMap.setData(PLACES);
+      tripMap.setData(itineraryPlaces(PLACES));
       tripMap.fit(curDay);
       window._mapFit = (d) => tripMap && tripMap.fit(d);
       window._mapResize = () => tripMap && tripMap.relayout && tripMap.relayout();
@@ -627,11 +656,43 @@
       let rszT = null;
       window.addEventListener('resize', () => {
         clearTimeout(rszT);
-        rszT = setTimeout(() => tripMap && tripMap.relayout && tripMap.relayout(), 200);
+        rszT = setTimeout(() => {
+          tripMap && tripMap.relayout && tripMap.relayout();
+          candMap && candMap.relayout && candMap.relayout();
+        }, 200);
       });
     }
     function drawMarkers() {
-      if (tripMap) { tripMap.setData(PLACES); tripMap.fit(curDay); }
+      if (tripMap) { tripMap.setData(itineraryPlaces(PLACES)); tripMap.fit(curDay); }
+    }
+
+    // ── 후보 지도 (미니 지도 — 2번째 지도 인스턴스, 이름+카테고리 라벨만 표시, 경로선 없음)
+    // 카카오 지도는 hidden 상태에서 생성하면 크기 계산이 깨지므로 '장소' 탭을 처음 열 때만 생성한다(lazy init).
+    let candMap = null;
+    async function initCandMap() {
+      candMap = await createTripMap($('cand-map'), {
+        domestic: !!TRIP.is_domestic,
+        kakaoJsKey: window.ENV?.KAKAO_JS_KEY,
+        googleKey: window.ENV?.MAPS_KEY,
+        dayColor: () => '#FFC107',
+        pinLabel: true,
+        labelText: (p) => (KIND_ICON[p.kind] || '📍') + ' ' + p.name,
+        noRoute: true,
+        onPinClick: (p) => {
+          const el = document.querySelector('[data-place-card="' + p.id + '"]');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('ring-2', 'ring-[#FFC107]');
+            setTimeout(() => el.classList.remove('ring-2', 'ring-[#FFC107]'), 2000);
+          }
+        },
+      });
+      if (!candMap) { $('cand-map-note').textContent = '지도 키 미설정 (config.js)'; return; }
+      candMap.setData(candidatePlaces(PLACES));
+      candMap.fit('all');
+    }
+    function drawCandMarkers() {
+      if (candMap) { candMap.setData(candidatePlaces(PLACES)); candMap.fit('all'); }
     }
 
     // ── 모바일 지도 접기 토글 (lg 이상에선 토글 버튼이 숨겨지므로 항상 펼쳐짐)
@@ -663,9 +724,10 @@
       }
       if (!target) {
         // 전체('all')일 때는 Day 1(첫날 저녁 숙소) 기준
-        const groups = groupByDay(PLACES).filter((g) => g.day != null);
+        const groups = groupByDay(itineraryPlaces(PLACES)).filter((g) => g.day != null);
         target = groups.length && eveningTarget(groups[0].items);
-        target = target || PLACES.find((p) => p.kind === 'hotel' && placeHasCoords(p)) || PLACES.find(placeHasCoords);
+        const itin = itineraryPlaces(PLACES);
+        target = target || itin.find((p) => p.kind === 'hotel' && placeHasCoords(p)) || itin.find(placeHasCoords);
       }
       if (!target) { $('wx-note').textContent = '좌표가 있는 장소가 없어요'; renderHdrWx(null); return; }
       try {
@@ -748,7 +810,7 @@
     async function computeCurrencies() {
       dayCcy.clear();
       const ccySet = new Set();
-      const groups = groupByDay(PLACES).filter((g) => g.day != null);
+      const groups = groupByDay(itineraryPlaces(PLACES)).filter((g) => g.day != null);
       for (const g of groups) {
         const t = eveningTarget(g.items);
         if (!t) continue;
@@ -783,8 +845,8 @@
       if (found.length) {
         ccyList = found;
       } else {
-        // day별 숙소로 통화를 찾지 못한 경우 — 좌표 있는 첫 장소 기준 폴백
-        const pt = PLACES.find(placeHasCoords);
+        // day별 숙소로 통화를 찾지 못한 경우 — 좌표 있는 첫 장소 기준 폴백 (후보 장소는 제외)
+        const pt = itineraryPlaces(PLACES).find(placeHasCoords);
         if (!pt) { $('fx-note').textContent = '좌표가 있는 장소가 없어요'; return; }
         const info = await reverseGeo(pt.lat, pt.lng);
         const ccy = info && COUNTRY_CCY[info.countryCode];

@@ -66,7 +66,24 @@ async function createKakaoMap(el, opts) {
   let data = [];
   let lastDay = 'all';
 
+  // 라벨 핀(후보 지도용): 작은 점 + 이름·카테고리 라벨을 상시 표시. 클릭 시 팝업 없이 onPinClick만 호출.
+  function labelPinDiv(p) {
+    const div = document.createElement('div');
+    div.style.cssText = 'display:flex;flex-direction:column;align-items:center;cursor:pointer;';
+    const dot = document.createElement('div');
+    dot.style.cssText = `width:8px;height:8px;border-radius:50%;background:${pinColor(p, opts.dayColor)};` +
+      'border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);';
+    const label = document.createElement('div');
+    label.style.cssText = 'margin-top:2px;background:#fff;border:1px solid #EEEEEE;border-radius:6px;padding:1px 6px;' +
+      'font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.15);color:#333;';
+    label.textContent = opts.labelText ? opts.labelText(p) : p.name;
+    div.appendChild(dot); div.appendChild(label);
+    div.onclick = () => opts.onPinClick?.(p);
+    return div;
+  }
+
   function pinDiv(p) {
+    if (opts.pinLabel) return labelPinDiv(p);
     const div = document.createElement('div');
     div.style.cssText =
       `width:28px;height:28px;border-radius:50%;background:${pinColor(p, opts.dayColor)};` +
@@ -104,15 +121,17 @@ async function createKakaoMap(el, opts) {
       o.ov.setMap(vis ? map : null);
       if (vis) { b.extend(o.ov.getPosition()); count++; last = o.ov.getPosition(); }
     });
-    const byDay = groupByDaySorted(data.filter(hasCoords), day);
-    for (const [k, pl] of Object.entries(byDay)) {
-      if (pl.length < 2) continue;
-      lines.push(new km.Polyline({
-        path: pl.map((p) => new km.LatLng(Number(p.lat), Number(p.lng))),
-        strokeColor: opts.dayColor(k === 'none' ? null : Number(k)),
-        strokeOpacity: 0.75, strokeWeight: 2.5,
-      }));
-      lines[lines.length - 1].setMap(map);
+    if (!opts.noRoute) {
+      const byDay = groupByDaySorted(data.filter(hasCoords), day);
+      for (const [k, pl] of Object.entries(byDay)) {
+        if (pl.length < 2) continue;
+        lines.push(new km.Polyline({
+          path: pl.map((p) => new km.LatLng(Number(p.lat), Number(p.lng))),
+          strokeColor: opts.dayColor(k === 'none' ? null : Number(k)),
+          strokeOpacity: 0.75, strokeWeight: 2.5,
+        }));
+        lines[lines.length - 1].setMap(map);
+      }
     }
     if (day === 'all') {
       const visiblePts = data.filter(hasCoords);
@@ -130,7 +149,7 @@ async function createKakaoMap(el, opts) {
       for (const p of data.filter(hasCoords)) {
         const ov = new km.CustomOverlay({
           position: new km.LatLng(Number(p.lat), Number(p.lng)),
-          content: pinDiv(p), yAnchor: 0.5,
+          content: pinDiv(p), yAnchor: opts.pinLabel ? 0.1 : 0.5,
         });
         ov.setMap(map);
         overlays.push({ ov, day: p.day == null ? 'none' : String(p.day) });
@@ -185,14 +204,16 @@ async function createGoogleMap(el, opts) {
       o.mk.map = vis ? map : null;
       if (vis) { b.extend(o.mk.position); count++; last = o.mk.position; }
     });
-    const byDay = groupByDaySorted(data.filter(hasCoords), day);
-    for (const [k, pl] of Object.entries(byDay)) {
-      if (pl.length < 2) continue;
-      lines.push(new google.maps.Polyline({
-        path: pl.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })),
-        geodesic: true, strokeColor: opts.dayColor(k === 'none' ? null : Number(k)),
-        strokeOpacity: 0.75, strokeWeight: 2.5, map,
-      }));
+    if (!opts.noRoute) {
+      const byDay = groupByDaySorted(data.filter(hasCoords), day);
+      for (const [k, pl] of Object.entries(byDay)) {
+        if (pl.length < 2) continue;
+        lines.push(new google.maps.Polyline({
+          path: pl.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })),
+          geodesic: true, strokeColor: opts.dayColor(k === 'none' ? null : Number(k)),
+          strokeOpacity: 0.75, strokeWeight: 2.5, map,
+        }));
+      }
     }
     if (day === 'all') {
       const visiblePts = data.filter(hasCoords);
@@ -207,14 +228,33 @@ async function createGoogleMap(el, opts) {
       data = places || [];
       clear();
       for (const p of data.filter(hasCoords)) {
-        const pin = new PinElement({
-          background: pinColor(p, opts.dayColor), borderColor: '#fff',
-          glyphColor: '#fff', glyphText: p.seq != null ? String(p.seq) : '',
-        });
+        let content;
+        if (opts.pinLabel) {
+          // 라벨 핀(후보 지도용): 상시 표시되는 이름+카테고리 라벨. AdvancedMarker의 기본 앵커(콘텐츠 하단 중앙)에
+          // 맞춰 점을 아래, 라벨을 위에 둔다.
+          const div = document.createElement('div');
+          div.style.cssText = 'display:flex;flex-direction:column;align-items:center;';
+          const label = document.createElement('div');
+          label.style.cssText = 'background:#fff;border:1px solid #EEEEEE;border-radius:6px;padding:1px 6px;' +
+            'font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.15);color:#333;margin-bottom:2px;';
+          label.textContent = opts.labelText ? opts.labelText(p) : p.name;
+          const dot = document.createElement('div');
+          dot.style.cssText = `width:8px;height:8px;border-radius:50%;background:${pinColor(p, opts.dayColor)};` +
+            'border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);';
+          div.appendChild(label); div.appendChild(dot);
+          content = div;
+        } else {
+          const pin = new PinElement({
+            background: pinColor(p, opts.dayColor), borderColor: '#fff',
+            glyphColor: '#fff', glyphText: p.seq != null ? String(p.seq) : '',
+          });
+          content = pin.element;
+        }
         const mk = new AdvancedMarkerElement({
-          map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content: pin.element,
+          map, position: { lat: Number(p.lat), lng: Number(p.lng) }, content,
         });
         mk.addListener('gmp-click', () => {
+          if (opts.pinLabel) { opts.onPinClick?.(p); return; }
           const b = document.createElement('div');
           b.innerHTML = '<b></b><br><span></span>';
           b.querySelector('b').textContent = p.name;
