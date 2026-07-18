@@ -51,6 +51,26 @@ async function searchNominatim(q: string, destination: string): Promise<SearchIt
   } catch { return []; }
 }
 
+// 국내: kakao → 0건이면 nominatim 폴백. 해외: nominatim만.
+// guide.ts의 search_place 도구에서도 이 함수를 그대로 재사용한다.
+export async function searchPlaces(
+  q: string, destination: string, domestic: boolean, kakaoKey: string,
+): Promise<SearchItem[]> {
+  try {
+    let items: SearchItem[];
+    if (domestic) {
+      items = await searchKakao(q, destination, kakaoKey);
+      // 카카오 쿼터 소진 등으로 0건이면 Nominatim으로 폴백 — 검색이 완전히 죽지 않도록
+      if (!items.length) items = await searchNominatim(q, destination);
+    } else {
+      items = await searchNominatim(q, destination);
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
 export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
   const q = String(body?.q || '').trim();
@@ -59,17 +79,6 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   const trip = await requireTripSession(request, env, String(body?.token || ''));
   if (trip instanceof Response) return trip;
 
-  try {
-    let items: SearchItem[];
-    if (trip.is_domestic) {
-      items = await searchKakao(q, trip.destination || '', env.KAKAO_REST_KEY);
-      // 카카오 쿼터 소진 등으로 0건이면 Nominatim으로 폴백 — 검색이 완전히 죽지 않도록
-      if (!items.length) items = await searchNominatim(q, trip.destination || '');
-    } else {
-      items = await searchNominatim(q, trip.destination || '');
-    }
-    return json({ items: items.slice(0, 5) });
-  } catch {
-    return json({ items: [] });
-  }
+  const items = await searchPlaces(q, trip.destination || '', !!trip.is_domestic, env.KAKAO_REST_KEY);
+  return json({ items: items.slice(0, 5) });
 };

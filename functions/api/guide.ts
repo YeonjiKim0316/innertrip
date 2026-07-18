@@ -4,6 +4,7 @@ import { admin, json } from '../lib/supa';
 import { requireTripSession, SessEnv } from '../lib/auth';
 import { callGeminiAgent, callGeminiSearch, GeminiTool } from '../lib/gemini';
 import { maskPii } from '../lib/pii';
+import { searchPlaces } from './search-place';
 
 const DAILY_LIMIT = 30;
 
@@ -121,6 +122,15 @@ const TOOLS: GeminiTool[] = [
     description: '일정에 없는 정보(주변 맛집, 운영시간, 날씨 등)를 웹에서 검색한다.',
     parameters: { type: 'object', properties: { query: { type: 'string', description: '검색어 (필수)' } }, required: ['query'] },
   },
+  {
+    name: 'search_place',
+    description: '장소·숙소의 위치(좌표)를 지도에서 검색한다. 장소 추가·변경 시 좌표가 필요하면 이 도구를 쓴다.',
+    parameters: {
+      type: 'object',
+      properties: { query: { type: 'string', description: '검색할 장소명 (필수)' } },
+      required: ['query'],
+    },
+  },
 ];
 
 function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[]): string {
@@ -150,12 +160,20 @@ ${checklistLines.join('\n') || '(없음)'}
 - 예약·결제는 대신할 수 없습니다
 - 사용자가 일정 변경을 요청하면 도구로 직접 수행하세요. 수행 후 무엇을 했는지 한 문장으로 알려주세요.
 - 일정에 없는 정보(주변 맛집, 운영시간, 날씨 등)를 물으면 web_search 도구를 사용하고, 출처 요약과 함께 "방문 전 확인하세요"를 붙이세요.
-- 장소를 추가할 때 좌표를 모르면 lat/lng를 생략하세요 (지어내지 마세요).
+- 장소 이름 변경·추가 요청은 좌표를 몰라도 즉시 도구로 수행하세요. 사용자에게 위도·경도를 묻지 마세요.
+- 새 장소의 좌표가 필요하면 search_place 도구로 검색해 lat/lng를 채우세요. 검색 결과가 없으면 좌표 없이 저장하고 그 사실을 알려주세요.
+- 장소를 추가·수정할 때 좌표를 모르면 search_place로 검색해보고, 그래도 못 찾으면 lat/lng를 생략하세요 (지어내지 마세요).
 - 대시보드의 일정 카드와 지도는 위 일정 데이터(places)를 그대로 그립니다. 도구로 수정하면 카드·지도에 즉시 반영됩니다. "카드나 지도는 수정할 수 없다"는 말은 틀린 말이므로 하지 마세요.
 - 일정·예산·체크리스트 변경 요청에는 반드시 해당 도구를 호출하세요. 도구를 호출하지 않았다면 절대 "변경했다/추가했다/삭제했다"고 말하지 마세요.`;
 }
 
-async function execTool(db: any, trip: any, geminiKey: string, name: string, args: any): Promise<any> {
+// search_place는 Cloudflare Workers의 invocation당 subrequest 제한(최대 50개, 1회 검색당 최대 2 fetch)을 보호하기 위해
+// 대화 1회(하나의 execFn 루프) 안에서 최대 5회로 제한한다.
+const SEARCH_PLACE_LIMIT = 5;
+
+async function execTool(
+  db: any, trip: any, env: SessEnv, name: string, args: any, searchPlaceCount: { n: number },
+): Promise<any> {
   try {
     switch (name) {
       case 'add_place': {
@@ -213,8 +231,20 @@ async function execTool(db: any, trip: any, geminiKey: string, name: string, arg
       }
       case 'web_search': {
         if (!args?.query) return { ok: false, error: '검색어 필요' };
-        const text = await callGeminiSearch(geminiKey, String(args.query).slice(0, 300));
+        const text = await callGeminiSearch(env.GEMINI_API_KEY, String(args.query).slice(0, 300));
         return { result: text };
+      }
+      case 'search_place': {
+        if (!args?.query) return { ok: false, error: '검색어 필요' };
+        if (searchPlaceCount.n >= SEARCH_PLACE_LIMIT) {
+          return { ok: false, error: '검색 한도 초과 — 좌표 없이 진행하세요' };
+        }
+        searchPlaceCount.n++;
+        const results = await searchPlaces(
+          String(args.query).slice(0, 100), trip.destination || '', !!trip.is_domestic, env.KAKAO_REST_KEY,
+        );
+        if (!results.length) return { results: [], note: '검색 결과 없음 — 좌표 없이 진행하세요' };
+        return { results: results.slice(0, 3).map((r) => ({ name: r.name, address: r.address, lat: r.lat, lng: r.lng })) };
       }
       default:
         return { ok: false, error: '알 수 없는 도구: ' + name };
@@ -257,15 +287,17 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   let edited = false;
   let calledTools: string[] = [];
   try {
+    const searchPlaceCount = { n: 0 };
     const { text, toolCalls } = await callGeminiAgent(
       env.GEMINI_API_KEY,
       [...histMsgs, { role: 'user', content: question }],
       guidePrompt(trip, places || [], budget || [], checklist || []),
       TOOLS,
-      (name, args) => execTool(db, trip, env.GEMINI_API_KEY, name, args),
+      (name, args) => execTool(db, trip, env, name, args, searchPlaceCount),
     );
     answer = text;
-    edited = toolCalls.some((c) => c.name !== 'web_search');
+    // 조회성 도구(web_search, search_place)는 일정을 바꾸지 않으므로 편집으로 치지 않는다.
+    edited = toolCalls.some((c) => c.name !== 'web_search' && c.name !== 'search_place');
     calledTools = toolCalls.map((c) => c.name);
   } catch (e: any) {
     return json({ error: 'AI 응답 실패: ' + e.message }, 502);
