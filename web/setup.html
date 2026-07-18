@@ -12,7 +12,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="theme.css">
   <script src="config.js"></script>
-  <script src="ph.js"></script>
+  <script src="ga.js"></script>
 </head>
 <body class="min-h-screen flex items-center justify-center p-4">
   <main class="w-full max-w-md">
@@ -68,7 +68,7 @@
           $('copy').textContent = '✅ 복사됨!';
         }
       };
-      track('password_set');
+      track('tutorial_complete');
       $('f').classList.add('hidden');
       $('done').classList.remove('hidden');
     };

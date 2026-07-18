@@ -12,7 +12,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="theme.css">
   <script src="config.js"></script>
-  <script src="ph.js"></script>
+  <script src="ga.js"></script>
 </head>
 <body>
   <main class="max-w-3xl mx-auto p-4 sm:p-6">
@@ -267,6 +267,7 @@
     };
     // 신청 즉시 자동 발급된 결과 화면 — setupUrl을 바로 보여주고 메일 발송 성공 여부에 따라 안내 문구를 분기한다.
     function showIssued(setupUrl, mailedUser) {
+      track('sign_up', { method: 'beta' });
       document.getElementById('countdown-label').textContent = '발급 완료';
       document.getElementById('countdown').textContent = '🎉';
       document.getElementById('countdown').classList.remove('text-[#FF4E4E]', 'text-2xl');

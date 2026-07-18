@@ -4,5 +4,5 @@ window.ENV = {
   KAKAO_JS_KEY: "카카오 JavaScript 키 (플랫폼>Web 도메인 등록)",
   SUPABASE_URL: "https://<ref>.supabase.co",
   SUPABASE_ANON: "",  // Supabase 대시보드 > Settings > API > anon public 키. 넣으면 실시간 동기화 활성화(없으면 5초 폴링 그대로)
-  POSTHOG_KEY: "PostHog 프로젝트 공개 키 (phc_...)",
+  GA4_ID: "",  // GA4 측정 ID G-XXXX — 넣으면 수집 시작
 };
