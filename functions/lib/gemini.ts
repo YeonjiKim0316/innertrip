@@ -52,6 +52,10 @@ export function extractTripMd(text: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+// 가이드(callGeminiAgent) 전용 모델 우선순위: 다단 도구 호출·id 매칭이 필요해 상위 모델 우선.
+// 호출량이 하루 30회/trip으로 작아 비용 영향 미미.
+const AGENT_MODELS = ['gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+
 // Gemini REST 호출. systemPrompt를 주면 그것을, 없으면 기본 프롬프트를 쓴다.
 export async function callGemini(
   apiKey: string,
@@ -97,8 +101,9 @@ async function sendOnce(
   contents: any[],
   systemPrompt: string,
   extra?: Record<string, any>,
+  models: string[] = MODELS,
 ): Promise<any> {
-  for (const model of MODELS) {
+  for (const model of models) {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
@@ -139,16 +144,30 @@ export async function callGeminiAgent(
 
   const toolCalls: { name: string; args: any }[] = [];
   let lastText = '';
+  let emptyRetried = false;
 
   for (let turn = 0; turn < maxTurns; turn++) {
-    const data = await sendOnce(apiKey, contents, systemPrompt, toolsPayload);
+    const data = await sendOnce(apiKey, contents, systemPrompt, toolsPayload, AGENT_MODELS);
     const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
     const fnCallParts = parts.filter((p) => p.functionCall);
     const text = parts.filter((p) => p.text).map((p) => p.text).join('');
     if (text) lastText = text;
 
     if (!fnCallParts.length) {
-      if (!text) throw new Error('Gemini 빈 응답');
+      if (!text) {
+        // 도구가 이미 실행된 뒤라면(toolCalls.length > 0) DB 변경이 이미 일어났으므로
+        // 빈 응답을 에러로 던지지 않고 폴백 텍스트로 마무리한다.
+        if (toolCalls.length > 0) {
+          return { text: lastText || '요청하신 작업을 처리했어요. 일정에서 확인해주세요.', toolCalls };
+        }
+        // 도구 호출이 아직 없다면 flash-lite 계열이 종종 빈 candidates를 반환하는 것으로 보고
+        // 한 턴만 재시도한다. 재시도 후에도 비면 기존대로 throw.
+        if (!emptyRetried) {
+          emptyRetried = true;
+          continue;
+        }
+        throw new Error('Gemini 빈 응답');
+      }
       return { text, toolCalls };
     }
 
