@@ -489,6 +489,7 @@
         { k:'name', label:'이름', req:1 }, { k:'day', label:'Day', type:'number' }, { k:'seq', label:'순서', type:'number' },
         { k:'kind', label:'종류', type:'select', opts:['hotel','activity','food','sight','transport','etc'] },
         { k:'time', label:'시간' }, { k:'memo', label:'메모' },
+        { k:'address', label:'주소 (선택 — 입력하면 저장 시 위치를 자동으로 찾아요)' },
       ],
       budget: [{ k:'item', label:'항목', req:1 }, { k:'amount', label:'금액(원)', type:'number' }, { k:'memo', label:'메모' }],
     };
@@ -519,6 +520,17 @@
       if (editState.extra && payload && editState.table === 'places') {
         if (editState.extra.lat != null) payload.lat = editState.extra.lat;
         if (editState.extra.lng != null) payload.lng = editState.extra.lng;
+      }
+      // 좌표가 아직 없고 주소를 입력했으면 기존 검색 API로 첫 결과의 좌표를 채운다.
+      if (editState.table === 'places' && payload.lat == null && obj.address && obj.address.trim()) {
+        const r = await fetch('/api/search-place', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, q: obj.address.trim() }),
+        });
+        const d = await r.json().catch(() => ({ items: [] }));
+        const items = d.items || [];
+        if (items.length) { payload.lat = items[0].lat; payload.lng = items[0].lng; }
+        else alert('주소로 위치를 찾지 못했어요');
       }
       const ok = await crud(editState.table, editState.id ? 'update' : 'create', payload);
       if (ok) closeModal();

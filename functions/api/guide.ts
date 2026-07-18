@@ -150,7 +150,9 @@ ${checklistLines.join('\n') || '(없음)'}
 - 예약·결제는 대신할 수 없습니다
 - 사용자가 일정 변경을 요청하면 도구로 직접 수행하세요. 수행 후 무엇을 했는지 한 문장으로 알려주세요.
 - 일정에 없는 정보(주변 맛집, 운영시간, 날씨 등)를 물으면 web_search 도구를 사용하고, 출처 요약과 함께 "방문 전 확인하세요"를 붙이세요.
-- 장소를 추가할 때 좌표를 모르면 lat/lng를 생략하세요 (지어내지 마세요).`;
+- 장소를 추가할 때 좌표를 모르면 lat/lng를 생략하세요 (지어내지 마세요).
+- 대시보드의 일정 카드와 지도는 위 일정 데이터(places)를 그대로 그립니다. 도구로 수정하면 카드·지도에 즉시 반영됩니다. "카드나 지도는 수정할 수 없다"는 말은 틀린 말이므로 하지 마세요.
+- 일정·예산·체크리스트 변경 요청에는 반드시 해당 도구를 호출하세요. 도구를 호출하지 않았다면 절대 "변경했다/추가했다/삭제했다"고 말하지 마세요.`;
 }
 
 async function execTool(db: any, trip: any, geminiKey: string, name: string, args: any): Promise<any> {
@@ -245,13 +247,15 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     db.from('places').select('*').eq('trip_id', trip.id).order('day').order('seq'),
     db.from('budget').select('*').eq('trip_id', trip.id),
     db.from('checklist').select('*').eq('trip_id', trip.id),
-    db.from('chat_logs').select('role,content').eq('trip_id', trip.id).order('created_at', { ascending: false }).limit(10),
+    db.from('chat_logs').select('role,content').eq('trip_id', trip.id).order('created_at', { ascending: false }).limit(6),
   ]);
   // 최근 대화 이력을 시간순으로 되돌려 LLM에 넘긴다 — 직전 대화를 기억하게 한다.
-  const histMsgs = (history || []).reverse().map((h: any) => ({ role: h.role, content: String(h.content).slice(0, 1000) }));
+  // 6건/500자로 제한: 이력이 길면 과거의 "말로만 답한" 텍스트 패턴을 흉내 내며 도구 호출을 생략하는 회귀가 있었다.
+  const histMsgs = (history || []).reverse().map((h: any) => ({ role: h.role, content: String(h.content).slice(0, 500) }));
 
   let answer: string;
   let edited = false;
+  let calledTools: string[] = [];
   try {
     const { text, toolCalls } = await callGeminiAgent(
       env.GEMINI_API_KEY,
@@ -262,6 +266,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     );
     answer = text;
     edited = toolCalls.some((c) => c.name !== 'web_search');
+    calledTools = toolCalls.map((c) => c.name);
   } catch (e: any) {
     return json({ error: 'AI 응답 실패: ' + e.message }, 502);
   }
@@ -271,5 +276,6 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     { trip_id: trip.id, role: 'assistant', content: answer },
   ]);
 
-  return json({ answer, edited });
+  // tools: 진단용 — 어떤 도구가 실제 호출됐는지. 클라이언트는 무시해도 됨.
+  return json({ answer, edited, tools: calledTools });
 };
