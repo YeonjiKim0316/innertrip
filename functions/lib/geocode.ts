@@ -238,6 +238,8 @@ export async function geocodeArea(
     const n = await nominatim(budget, destination);
     if (n) { result = n; provider = 'nominatim'; }
   }
+  // 국내인데 카카오가 다운된 채 실패했다면 miss를 남기지 않는다 (geocodeOne과 같은 이유)
+  if (domestic && !result && budget.kakaoDown) attempted = false;
   await cacheStore(db, cache, key, result, provider, attempted);
   return result;
 }
@@ -320,6 +322,9 @@ export async function geocodeOne(
       if (n) { result = n; provider = 'nominatim'; }
     }
   }
+  // 카카오가 이번 invocation 중 다운됐다면 국내 실패는 "진짜 실패"가 아니다 — 첫 장소는
+  // kakaoDown 감지 전에 attempted=true가 되어 miss로 캐시되고, 24시간 동안 재시도를 막는다.
+  if (domestic && !result && budget.kakaoDown) attempted = false;
   await cacheStore(db, cache, key, result, provider, attempted);
   return result;
 }
