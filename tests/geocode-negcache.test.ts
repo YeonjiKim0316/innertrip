@@ -39,7 +39,8 @@ const { db, store } = makeMockDb();
 const budget: GeoBudget = { left: 5 };
 const r1 = await geocodeOne('zzz존재안함9999', '양양', true, '', null, budget, db);
 assert.equal(r1, null, '존재하지 않는 장소는 null이어야 함');
-assert.equal(budget.left, 4, '국내+kakaoKey 없음 → nominatim 1회만 소비해야 함 (5 -> 4)');
+// 접미사 쿼리 실패 후 이름 단독 쿼리까지 폴백하므로 nominatim 2회 소비해야 함
+assert.equal(budget.left, 3, '국내+kakaoKey 없음 → nominatim 2회(접미사 실패+단독명 실패) 소비해야 함 (5 -> 3)');
 
 const cacheKeyMod = await import('../functions/lib/geocode.ts');
 const key = cacheKeyMod.cacheKey('zzz존재안함9999', '양양');
@@ -79,6 +80,6 @@ const staleCreatedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
 store3.set(key5, { key: key5, lat: 0, lng: 0, provider: 'miss', created_at: staleCreatedAt });
 const budget5: GeoBudget = { left: 3 };
 await geocodeOne('오래된미존재장소7777', '양양', true, '', null, budget5, db3);
-assert.equal(budget5.left, 2, '24시간 지난 miss는 만료로 취급해 다시 fetch를 시도해야 함 (3 -> 2)');
+assert.equal(budget5.left, 1, '24시간 지난 miss는 만료로 취급해 다시 fetch를 시도해야 함 (nominatim 2회: 3 -> 1)');
 
 console.log('geocode-negcache.test.ts 통과');

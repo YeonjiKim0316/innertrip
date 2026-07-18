@@ -242,8 +242,8 @@ export async function geocodeArea(
   return result;
 }
 
-// 장소 1건. 장소당 최대 4회 시도:
-//   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → kakao(clean, 전국) → nominatim(`${clean}, ${destination}`)
+// 장소 1건. 장소당 최대 5회 시도:
+//   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → kakao(clean, 전국) → nominatim(`${clean}, ${destination}`) → nominatim(clean)
 //   해외: destination에 콤마 있으면(다국가 표기) nominatim(clean) → 실패 시 괄호 속 대체 검색어(altName) → 그래도 실패면 nominatim(`${clean}, 첫 국가`)
 //         콤마 없으면 nominatim(`${clean}, ${destination}`) → 실패 시 altName
 // db(supabase client)를 넘기면 geocode_cache를 먼저 조회하고, 새로 찾은 결과는 캐시에 남긴다.
@@ -288,9 +288,14 @@ export async function geocodeOne(
   }
   if (!result) {
     if (domestic) {
-      // 국내 경로는 기존 그대로 — 단발 nominatim 폴백
       if (willAttempt()) attempted = true;
-      const n = await nominatim(budget, `${clean}, ${destination}`);
+      let n = await nominatim(budget, `${clean}, ${destination}`);
+      if (!n) {
+        // 목적지 접미사가 쿼리를 오염시켜(예: "양재역, 강원도 양양") OSM에 실존하는
+        // 장소도 실패하는 경우가 있어, 이름 단독으로 한 번 더 시도한다.
+        if (willAttempt()) attempted = true;
+        n = await nominatim(budget, clean);
+      }
       if (n) { result = n; provider = 'nominatim'; }
     } else {
       // 해외: 다국가 destination("오스트리아, 헝가리, 체코")은 접미사로 붙이면 쿼리가 오염되어
