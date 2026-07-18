@@ -49,20 +49,35 @@
 
     <!-- 일정·지도 -->
     <section data-sec="plan" class="sec mt-4">
-      <div class="flex justify-between items-center mb-2 gap-2">
-        <div id="day-filter" class="flex gap-1 text-xs overflow-x-auto"></div>
-        <div class="flex shrink-0">
-          <input id="place-q" placeholder="🔎 장소 검색…" class="w-36 sm:w-48 border-2 border-amber-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
-          <button onclick="openEdit('places',{})" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-1.5 whitespace-nowrap">➕ 직접</button>
+      <!-- sticky 필터 줄: 스크롤해도 상단 고정 -->
+      <div class="sticky top-0 z-30 bg-amber-50/95 backdrop-blur -mx-1 px-1 py-2">
+        <div class="flex justify-between items-center gap-2">
+          <div id="day-filter" class="flex gap-1 text-xs overflow-x-auto"></div>
+          <div class="flex shrink-0">
+            <input id="place-q" placeholder="🔎 장소 검색…" class="w-36 sm:w-48 border-2 border-amber-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-700">
+            <button onclick="openEdit('places',{})" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-1.5 whitespace-nowrap">➕ 직접</button>
+          </div>
         </div>
       </div>
       <p id="geo-note" class="text-xs text-amber-900/50 mb-1"></p>
       <ul id="place-results" class="hidden bg-white border border-amber-200 shadow text-sm mb-2 divide-y divide-amber-100"></ul>
-      <div id="itinerary" class="space-y-4"></div>
-      <div class="mt-4 bg-white p-4 shadow">
-        <h2 class="font-black text-lg mb-2">🗺 지도</h2>
-        <div id="map" class="w-full border" style="height:380px"></div>
-        <p id="map-note" class="text-xs text-amber-900/50 mt-1"></p>
+
+      <!-- 모바일: 지도 위·sticky / 데스크톱(lg+): 우측 컬럼 sticky -->
+      <div class="lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
+        <!-- 지도: 모바일에선 order 상단 -->
+        <div id="map-wrap" class="sticky top-12 z-20 lg:order-2 lg:top-14">
+          <div class="bg-white p-2 lg:p-4 shadow">
+            <div class="flex justify-between items-center mb-1">
+              <h2 class="font-black text-sm lg:text-lg">🗺 지도</h2>
+              <button id="map-toggle" class="lg:hidden text-xs bg-amber-100 px-2 py-1 font-bold">▲ 접기</button>
+            </div>
+            <div id="map" class="w-full border h-[38vh] lg:h-[calc(100vh-9rem)]"></div>
+            <p id="map-note" class="text-xs text-amber-900/50 mt-1"></p>
+          </div>
+        </div>
+        <div class="lg:order-1 mt-3 lg:mt-0">
+          <div id="itinerary" class="space-y-4"></div>
+        </div>
       </div>
     </section>
 
@@ -283,7 +298,7 @@
       $('itinerary').innerHTML = groups.length ? groups.map((g) => {
         const m = dayMeta(g.day);
         return '<div class="dayblock" data-day="' + (g.day ?? 'none') + '">' +
-          '<p class="font-black text-xl mb-2" style="color:' + m.color + '">' + m.label + '</p>' +
+          '<p class="font-black text-xl mb-2 lg:sticky lg:top-14 lg:z-10 lg:bg-amber-50/95 lg:backdrop-blur lg:py-1" style="color:' + m.color + '">' + m.label + '</p>' +
           g.items.map(placeCard).join('') + '</div>';
       }).join('') : '<p class="text-sm text-amber-900/50">일정이 없어요. ➕ 장소로 추가하세요.</p>';
       applyDayFilter(curDay);
@@ -523,11 +538,31 @@
       tripMap.setData(PLACES);
       tripMap.fit(curDay);
       window._mapFit = (d) => tripMap && tripMap.fit(d);
-      window._mapResize = () => tripMap && tripMap.fit(curDay);
+      window._mapResize = () => tripMap && tripMap.relayout && tripMap.relayout();
+      // ── 창 크기 변경 대응: 컨테이너 크기가 바뀌면 지도도 다시 맞춤
+      let rszT = null;
+      window.addEventListener('resize', () => {
+        clearTimeout(rszT);
+        rszT = setTimeout(() => tripMap && tripMap.relayout && tripMap.relayout(), 200);
+      });
     }
     function drawMarkers() {
       if (tripMap) { tripMap.setData(PLACES); tripMap.fit(curDay); }
     }
+
+    // ── 모바일 지도 접기 토글 (lg 이상에선 토글 버튼이 숨겨지므로 항상 펼쳐짐)
+    let mapCollapsed = localStorage.getItem('it_map_collapsed') === '1';
+    function applyMapCollapse() {
+      $('map').classList.toggle('max-lg:hidden', mapCollapsed);
+      $('map-toggle').textContent = mapCollapsed ? '▼ 지도 펼치기' : '▲ 접기';
+      if (!mapCollapsed && tripMap) setTimeout(() => tripMap.relayout && tripMap.relayout(), 60);
+    }
+    $('map-toggle').onclick = () => {
+      mapCollapsed = !mapCollapsed;
+      localStorage.setItem('it_map_collapsed', mapCollapsed ? '1' : '0');
+      applyMapCollapse();
+    };
+    applyMapCollapse();
 
     // ── 날씨 (Open-Meteo: 시간대별 3일 + 일별 7일, 그날 "저녁 숙소" 좌표 기준)
     function wxEmoji(c) { return c === 0 ? '☀️' : c <= 3 ? '🌤' : c <= 48 ? '🌫' : c <= 67 ? '🌧' : c <= 77 ? '❄️' : c <= 82 ? '🌦' : '⛈'; }

@@ -138,6 +138,7 @@ async function createKakaoMap(el, opts) {
       fit(lastDay);
     },
     fit,
+    relayout() { map.relayout(); fit(lastDay); },
   };
 }
 
@@ -227,6 +228,7 @@ async function createGoogleMap(el, opts) {
       fit(lastDay);
     },
     fit,
+    relayout() { google.maps.event.trigger(map, 'resize'); fit(lastDay); },
   };
 }
 
