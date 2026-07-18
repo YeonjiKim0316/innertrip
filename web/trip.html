@@ -910,7 +910,13 @@
         },
       });
       if (!candMap) { $('cand-map-note').textContent = '지도 키 미설정 (config.js)'; return; }
-      candMap.setData(candidatePlaces(PLACES));
+      const cands = candidatePlaces(PLACES);
+      if (!cands.length) {
+        // 후보가 0건이면 지도 기본 중심(서울)이 뜨는 대신, 일정 장소 좌표로 중심만 맞춰둔다(핀은 없음).
+        const itin = itineraryPlaces(PLACES);
+        if (itin.length) candMap.setData(itin);
+      }
+      candMap.setData(cands);
       candMap.fit('all');
     }
     function drawCandMarkers() {

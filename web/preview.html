@@ -91,6 +91,13 @@
       if (!token) { document.getElementById('h-title').textContent = '토큰이 없습니다'; return; }
       const r = await fetch('/api/trip/' + token);
       if (!r.ok) {
+        let d = {};
+        try { d = await r.json(); } catch {}
+        if (r.status === 401 && d.needAuth) {
+          document.getElementById('h-title').textContent = '이미 발급이 완료된 여행이에요 🎉';
+          document.getElementById('h-sub').innerHTML = '<a class="mt-btn mt-btn-primary inline-block mt-2 px-4 py-2" href="/trip?t=' + encodeURIComponent(token) + '">대시보드로 이동</a>';
+          return;
+        }
         document.getElementById('h-title').textContent = r.status === 404 ? '샘플이 만료되었습니다' : '오류가 발생했습니다';
         document.getElementById('h-sub').innerHTML = '<a class="underline" href="/">← 처음부터 다시 만들기</a>';
         return;
