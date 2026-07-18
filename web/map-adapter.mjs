@@ -1,6 +1,6 @@
 // 지도 어댑터 — 국내: 카카오맵 JS / 해외: 구글맵. 통일 인터페이스.
 //   const map = await createTripMap(el, { domestic, kakaoJsKey, googleKey, dayColor, onPinClick });
-//   map.setData(places); map.fit('all' | day);
+//   map.setData(places); map.fit('all' | day); map.panTo(lat, lng);
 // null 반환 = 사용 가능한 키 없음 (호출부가 안내문 표시)
 // onPinClick?: (place) => void — 핀 클릭 시(말풍선/인포윈도우 연 뒤) 호출
 
@@ -157,6 +157,8 @@ async function createKakaoMap(el, opts) {
       fit(lastDay);
     },
     fit,
+    // 카드 클릭 등 특정 좌표로 즉시 이동 — day 필터/핏과 무관하게 지도 중심만 옮긴다.
+    panTo(lat, lng) { map.setCenter(new km.LatLng(Number(lat), Number(lng))); map.setLevel(4); },
     relayout() { map.relayout(); fit(lastDay); },
   };
 }
@@ -268,6 +270,8 @@ async function createGoogleMap(el, opts) {
       fit(lastDay);
     },
     fit,
+    // 카드 클릭 등 특정 좌표로 즉시 이동 — day 필터/핏과 무관하게 지도 중심만 옮긴다.
+    panTo(lat, lng) { map.setCenter({ lat: Number(lat), lng: Number(lng) }); map.setZoom(16); },
     relayout() { google.maps.event.trigger(map, 'resize'); fit(lastDay); },
   };
 }

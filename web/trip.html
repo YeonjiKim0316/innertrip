@@ -78,26 +78,26 @@
     </header>
     <div id="offline-banner" class="hidden bg-stone-700 text-white text-xs text-center py-1.5 rounded-[12px] mt-2">📡 오프라인 — 마지막 저장본을 보여드리고 있어요. 편집은 연결 후에.</div>
 
-    <nav id="tabs" class="sticky top-0 z-40 flex text-xs sm:text-sm font-bold text-center mt-3 bg-[#FAFAFA]/95 backdrop-blur">
-      <button data-tab="plan" class="tabbtn flex-1 py-2.5 border-b-2 border-[#FFC107] text-[#FFC107]">🗓 일정</button>
-      <button data-tab="food" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">📌 장소</button>
-      <button data-tab="fx" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">💱 환율</button>
-      <button data-tab="wx" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🌦 날씨</button>
-      <button data-tab="prep" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🧳 준비</button>
-      <button data-tab="budget" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">💰 예산</button>
-      <button data-tab="memory" class="tabbtn hidden flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🎞 추억</button>
+    <nav id="tabs" class="sticky top-0 z-40 flex overflow-x-auto text-xs sm:text-sm font-bold text-center mt-3 bg-[#FAFAFA]/95 backdrop-blur">
+      <button data-tab="plan" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b-2 border-[#FFC107] text-[#FFC107]">🗓 일정</button>
+      <button data-tab="food" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">📌 장소</button>
+      <button data-tab="fx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💱 환율</button>
+      <button data-tab="wx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🌦 날씨</button>
+      <button data-tab="prep" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🧳 준비</button>
+      <button data-tab="budget" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💰 예산</button>
+      <button data-tab="memory" class="tabbtn hidden grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🎞 추억</button>
     </nav>
 
     <!-- 일정·지도 -->
     <section data-sec="plan" class="sec mt-4">
       <!-- sticky 필터 줄: 탭 바 바로 아래에 고정 (top은 JS가 탭 바 실측 높이로 채움 — updateStickyOffsets) -->
       <div id="plan-filter-row" class="sticky z-30 bg-[#FAFAFA]/95 backdrop-blur -mx-1 px-1 py-2 no-print" style="top: var(--sticky-tabs-h, 44px)">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <div class="relative shrink-0">
             <select id="day-filter" class="mt-input appearance-none rounded-full bg-white border-[#EEEEEE] font-semibold text-[#333333] h-9 pl-3 pr-7 text-sm cursor-pointer"></select>
             <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#757575] text-[10px]">▾</span>
           </div>
-          <div class="relative flex-1 min-w-0">
+          <div class="relative flex-1 min-w-[120px]">
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#757575] text-sm">🔍</span>
             <input id="place-q" placeholder="장소 검색" class="mt-input rounded-full h-9 w-full pl-8 pr-3 text-sm">
           </div>
@@ -166,7 +166,10 @@
     <section data-sec="wx" class="sec hidden mt-4 mt-card p-4">
       <h2 class="font-black text-lg mb-1">🌦 날씨 <span id="wx-label" class="text-sm font-normal text-[#757575]"></span></h2>
       <div id="wx-hourly" class="mt-2 overflow-x-auto whitespace-nowrap text-center text-sm"></div>
-      <div id="wx-daily" class="mt-3 grid grid-cols-7 gap-1 text-center text-xs"></div>
+      <div class="relative mt-3">
+        <div id="wx-daily" class="flex gap-1 text-center text-xs overflow-x-auto pb-1"></div>
+        <div class="pointer-events-none absolute top-0 right-0 bottom-1 w-6 bg-gradient-to-l from-white to-transparent" aria-hidden="true"></div>
+      </div>
       <p id="wx-note" class="text-xs text-[#757575] mt-2"></p>
     </section>
 
@@ -443,7 +446,7 @@
     function placeCard(p) {
       const m = dayMeta(p.day);
       const showBadge = !placeHasCoords(p) && !isNonGeo(p);
-      return '<div class="mt-card overflow-hidden border-l-4 flex mb-2" style="border-left-color:' + m.color + '" data-place-card="' + p.id + '">' +
+      return '<div class="mt-card overflow-hidden flex mb-2" data-place-card="' + p.id + '">' +
         '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0 rounded-l-[12px]" style="background:' + m.color + '">' + esc(p.seq ?? '·') + '</div>' +
         '<div class="flex-1 p-3 min-w-0">' +
           '<div class="flex items-start gap-1">' +
@@ -453,10 +456,10 @@
           '</div>' +
           '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
           '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE] no-print">' +
-            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍 지도</a>' +
-            '<a href="' + googleSearchUrl(p) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-[#FAFAFA] hover:bg-[#ececed] text-[#333333] py-1.5 border-r border-[#EEEEEE]">🔎 구글</a>' +
-            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️ 편집</button>' +
-            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#FAFAFA] hover:bg-[#ececed] text-[#757575] py-1.5">🗑 삭제</button>' +
+            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍<span class="hidden min-[360px]:inline"> 지도</span></a>' +
+            '<a href="' + googleSearchUrl(p) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-[#FAFAFA] hover:bg-[#ececed] text-[#333333] py-1.5 border-r border-[#EEEEEE]">🔎<span class="hidden min-[360px]:inline"> 구글</span></a>' +
+            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️<span class="hidden min-[360px]:inline"> 편집</span></button>' +
+            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#FAFAFA] hover:bg-[#ececed] text-[#757575] py-1.5">🗑<span class="hidden min-[360px]:inline"> 삭제</span></button>' +
           '</div>' +
         '</div></div>';
     }
@@ -527,10 +530,10 @@
           (showBadge ? ' <button class="fix-loc text-xs bg-[#FFB331]/20 hover:bg-[#FFB331]/30 px-1 rounded-[8px] font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>' : '') + '</p>' +
           '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.memo || '') + '</p>' +
           '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE] no-print">' +
-            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍 지도</a>' +
-            '<a href="' + googleSearchUrl(p) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-[#FAFAFA] hover:bg-[#ececed] text-[#333333] py-1.5 border-r border-[#EEEEEE]">🔎 구글</a>' +
-            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️ 편집</button>' +
-            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#FAFAFA] hover:bg-[#ececed] text-[#757575] py-1.5">🗑 삭제</button>' +
+            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍<span class="hidden min-[360px]:inline"> 지도</span></a>' +
+            '<a href="' + googleSearchUrl(p) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-[#FAFAFA] hover:bg-[#ececed] text-[#333333] py-1.5 border-r border-[#EEEEEE]">🔎<span class="hidden min-[360px]:inline"> 구글</span></a>' +
+            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️<span class="hidden min-[360px]:inline"> 편집</span></button>' +
+            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#FAFAFA] hover:bg-[#ececed] text-[#757575] py-1.5">🗑<span class="hidden min-[360px]:inline"> 삭제</span></button>' +
           '</div>' +
         '</div></div>';
     }
@@ -565,7 +568,7 @@
     function renderChecklist() {
       const li = (c) => '<li class="flex items-center gap-2" data-id="' + c.id + '">' +
         '<button data-ck-toggle="' + c.id + '" data-done="' + (!c.done) + '" class="text-lg no-print">' + (c.done ? '⬅' : '➡') + '</button>' +
-        '<span class="flex-1' + (c.done ? ' line-through text-[#757575]' : '') + '">' + esc(c.text) + '</span>' +
+        '<span class="flex-1 min-w-0 break-words' + (c.done ? ' line-through text-[#757575]' : '') + '">' + esc(c.text) + '</span>' +
         (c.assignee ? '<span class="text-xs bg-[#FFF8E1] rounded-full px-1.5 py-0.5 shrink-0">👤' + esc(c.assignee) + '</span>' : '') +
         '<button data-edit="checklist" data-id="' + c.id + '" class="no-print">✏️</button>' +
         '<button data-del="checklist" data-id="' + c.id + '" class="text-rose-500 no-print">✕</button></li>';
@@ -724,6 +727,18 @@
         pq.focus();
         return;
       }
+    });
+
+    // ── 일정 카드 클릭 → 지도 이동: 카드 본문(버튼/링크 제외)을 클릭하면 좌표가 있는 경우
+    // tripMap 중심을 그 장소로 옮긴다. 모바일에서 지도가 접혀 있으면 먼저 펼친다.
+    $('itinerary').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-place-card]');
+      if (!card || e.target.closest('a, button')) return;
+      const p = PLACES.find((x) => String(x.id) === String(card.dataset.placeCard));
+      if (!p || !placeHasCoords(p) || !tripMap) return;
+      if (mapCollapsed) { mapCollapsed = false; localStorage.setItem('it_map_collapsed', '0'); applyMapCollapse(); }
+      if (tripMap.panTo) tripMap.panTo(Number(p.lat), Number(p.lng));
+      $('map-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     // ── 장소 검색 (서버 프록시: 국내 카카오 / 해외 Nominatim)
@@ -1012,7 +1027,7 @@
         }
         $('wx-hourly').innerHTML = hourlyHtml;
         $('wx-daily').innerHTML = d.daily.time.map((t, i) =>
-          '<div class="bg-[#FAFAFA] rounded-[8px] py-2"><div class="text-[#757575]">' + t.slice(5) + '</div>' +
+          '<div class="shrink-0 min-w-[64px] bg-[#FAFAFA] rounded-[8px] py-2 px-1"><div class="text-[#757575]">' + t.slice(5) + '</div>' +
           '<div class="text-lg">' + wxEmoji(d.daily.weathercode[i]) + '</div>' +
           '<div class="font-bold">' + Math.round(d.daily.temperature_2m_min[i]) + '/' + Math.round(d.daily.temperature_2m_max[i]) + '°</div></div>').join('');
         $('wx-note').textContent = '';
