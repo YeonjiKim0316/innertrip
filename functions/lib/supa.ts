@@ -5,6 +5,8 @@ export interface Env {
   SERVICE_ROLE: string;
   GEMINI_API_KEY: string;
   KAKAO_REST_KEY: string;
+  NAVER_CLIENT_ID?: string;
+  NAVER_CLIENT_SECRET?: string;
   RESEND_API_KEY?: string;
 }
 

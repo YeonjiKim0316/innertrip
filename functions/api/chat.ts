@@ -1,6 +1,7 @@
 import { Env, admin, json, getLiveTrip } from '../lib/supa';
 import { runPipeline } from '../agents/pipeline';
 import { maskPii } from '../lib/pii';
+import { naverKeysFrom } from '../lib/geocode';
 
 const MAX_USER_MSGS = 15;
 
@@ -38,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   let result;
   try {
-    result = await runPipeline(env.GEMINI_API_KEY, env.KAKAO_REST_KEY, messages, db);
+    result = await runPipeline(env.GEMINI_API_KEY, env.KAKAO_REST_KEY, messages, db, naverKeysFrom(env));
   } catch (e: any) {
     return json({ error: 'AI 응답 실패: ' + e.message, token }, 502);
   }

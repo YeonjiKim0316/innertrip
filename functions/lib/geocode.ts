@@ -1,5 +1,17 @@
-// 장소명 → 좌표. 국내는 카카오 로컬, 해외/실패는 Nominatim.
+// 장소명 → 좌표. 국내는 카카오 로컬(실패 시 네이버 지역검색 폴백), 해외/실패는 Nominatim.
 export interface Coord { lat: number; lng: number; }
+
+// 네이버 지역검색 오픈API 키. 둘 다 있어야 유효 — naverKeysFrom이 검증해서 만들어준다.
+export interface NaverKeys { id: string; secret: string; }
+
+// env(NAVER_CLIENT_ID/NAVER_CLIENT_SECRET)에서 네이버 키를 뽑는다. 하나라도 없으면 undefined —
+// 호출부는 undefined를 그대로 geocodeOne/geocodeArea/searchPlaces에 넘기면 네이버 경로가
+// 조용히 스킵된다(배포 환경에 키가 아직 없어도 동작에 영향 없음).
+export function naverKeysFrom(env: { NAVER_CLIENT_ID?: string; NAVER_CLIENT_SECRET?: string }): NaverKeys | undefined {
+  return env.NAVER_CLIENT_ID && env.NAVER_CLIENT_SECRET
+    ? { id: env.NAVER_CLIENT_ID, secret: env.NAVER_CLIENT_SECRET }
+    : undefined;
+}
 
 // Cloudflare Workers 무료 플랜은 invocation당 subrequest(fetch) 50개 제한.
 // 지오코딩은 장소 수만큼 fetch가 늘어나므로, 호출 전체에 걸친 fetch 예산을 공유해서 상한을 건다.
@@ -194,6 +206,29 @@ async function kakaoSearch(budget: GeoBudget, query: string, kakaoKey: string, c
   } catch { return null; }
 }
 
+// 네이버 지역검색 오픈API(https://openapi.naver.com/v1/search/local.json). 일 25,000건 무료 —
+// 카카오 로컬이 쿼터로 전면 차단됐을 때의 국내 폴백. items[].mapx/mapy는 WGS84 × 1e7 정수 문자열.
+async function naverLocal(budget: GeoBudget, query: string, id: string, secret: string): Promise<Coord | null> {
+  if (!id || !secret) return null;
+  if (budget.left <= 0) return null;
+  if (budget.deadline && Date.now() > budget.deadline) return null;
+  try {
+    budget.left--;
+    const r = await fetch(
+      `https://openapi.naver.com/v1/search/local.json?query=${encodeURIComponent(query)}&display=1`,
+      { headers: { 'X-Naver-Client-Id': id, 'X-Naver-Client-Secret': secret } },
+    );
+    if (!r.ok) return null;
+    const d: any = await r.json();
+    const item = d.items?.[0];
+    if (!item) return null;
+    const lat = Number(item.mapy) / 1e7;
+    const lng = Number(item.mapx) / 1e7;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { lat, lng };
+  } catch { return null; }
+}
+
 async function nominatim(budget: GeoBudget, query: string): Promise<Coord | null> {
   if (budget.left <= 0) return null;
   if (budget.deadline && Date.now() > budget.deadline) return null;
@@ -213,7 +248,7 @@ async function nominatim(budget: GeoBudget, query: string): Promise<Coord | null
 // db(supabase client)를 넘기면 geocode_cache를 먼저 조회해 전 사용자에 걸쳐 재검색을 줄인다.
 // cache(GeoCache)를 넘기면 개별 DB 호출 대신 배치 프리로드된 hits/pending만 쓴다(호출자가 cacheFlush로 반영).
 export async function geocodeArea(
-  destination: string, domestic: boolean, kakaoKey: string, budget: GeoBudget, db?: any, cache?: GeoCache,
+  destination: string, domestic: boolean, kakaoKey: string, budget: GeoBudget, db?: any, cache?: GeoCache, naver?: NaverKeys,
 ): Promise<Coord | null> {
   if (!destination) return null;
   const key = cacheKey('__area__', destination);
@@ -233,25 +268,35 @@ export async function geocodeArea(
     const k = (await kakaoSearch(budget, clean, kakaoKey)) || (await kakaoSearch(budget, clean.split(/[\s,]+/).pop() || clean, kakaoKey));
     if (k) { result = k; provider = 'kakao'; }
   }
+  // 카카오 실패(또는 키 없음) 후, nominatim 가기 전에 네이버 지역검색을 한 번 더 시도한다 —
+  // 국내 상호명은 Nominatim보다 네이버가 훨씬 강하다. 키가 없으면 naverLocal이 조용히 null을 반환한다.
+  if (!result && domestic && naver) {
+    if (willAttempt()) attempted = true;
+    const nv = await naverLocal(budget, clean, naver.id, naver.secret);
+    if (nv) { result = nv; provider = 'naver'; }
+  }
   if (!result) {
     if (willAttempt()) attempted = true;
     const n = await nominatim(budget, destination);
     if (n) { result = n; provider = 'nominatim'; }
   }
-  // 국내인데 카카오가 다운된 채 실패했다면 miss를 남기지 않는다 (geocodeOne과 같은 이유)
+  // 국내인데 카카오가 다운된 채 실패했다면 miss를 남기지 않는다 (geocodeOne과 같은 이유).
+  // 네이버까지 시도했다가 실패한 경우도 마찬가지로 miss로 남기지 않는다 — kakaoDown 상태에서는
+  // "이 invocation에서 정상적으로 못 찾았다"를 신뢰할 수 없다고 보는 기존 판단을 그대로 따른다.
   if (domestic && !result && budget.kakaoDown) attempted = false;
   await cacheStore(db, cache, key, result, provider, attempted);
   return result;
 }
 
-// 장소 1건. 장소당 최대 5회 시도:
-//   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → kakao(clean, 전국) → nominatim(`${clean}, ${destination}`) → nominatim(clean)
+// 장소 1건. 장소당 최대 6회 시도:
+//   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → kakao(clean, 전국) → naver(clean, 키 있을 때만) → nominatim(`${clean}, ${destination}`) → nominatim(clean)
 //   해외: destination에 콤마 있으면(다국가 표기) nominatim(clean) → 실패 시 괄호 속 대체 검색어(altName) → 그래도 실패면 nominatim(`${clean}, 첫 국가`)
 //         콤마 없으면 nominatim(`${clean}, ${destination}`) → 실패 시 altName
 // db(supabase client)를 넘기면 geocode_cache를 먼저 조회하고, 새로 찾은 결과는 캐시에 남긴다.
 // cache(GeoCache)를 넘기면 개별 DB 호출 대신 배치 프리로드된 hits/pending만 쓴다(호출자가 cacheFlush로 반영).
 export async function geocodeOne(
-  name: string, destination: string, domestic: boolean, kakaoKey: string, center: Coord | null | undefined, budget: GeoBudget, db?: any, cache?: GeoCache,
+  name: string, destination: string, domestic: boolean, kakaoKey: string, center: Coord | null | undefined, budget: GeoBudget,
+  db?: any, cache?: GeoCache, naver?: NaverKeys,
 ): Promise<Coord | null> {
   if (!name) return null;
   const area = destination.replace(/,?\s*(대한민국|한국|South Korea|Korea)\s*$/i, '').trim();
@@ -287,6 +332,14 @@ export async function geocodeOne(
       const nationwide = await kakaoSearch(budget, clean, kakaoKey);
       if (nationwide) { result = nationwide; provider = 'kakao'; }
     }
+  }
+  // 카카오 3회 시도가 모두 실패(또는 kakaoKey 없음) 후, nominatim 가기 전에 네이버 지역검색을
+  // 한 번 더 시도한다 — 국내 상호명은 Nominatim보다 네이버가 훨씬 강하다.
+  // 키가 없으면 naver가 undefined라 이 블록 전체가 스킵된다(조용히 무동작).
+  if (!result && domestic && naver) {
+    if (willAttempt()) attempted = true;
+    const nv = await naverLocal(budget, clean, naver.id, naver.secret);
+    if (nv) { result = nv; provider = 'naver'; }
   }
   if (!result) {
     if (domestic) {

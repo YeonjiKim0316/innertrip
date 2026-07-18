@@ -8,6 +8,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
     SERVICE_ROLE: !!env.SERVICE_ROLE,
     GEMINI_API_KEY: !!env.GEMINI_API_KEY,
     KAKAO_REST_KEY: !!env.KAKAO_REST_KEY,
+    NAVER_CLIENT_ID: !!env.NAVER_CLIENT_ID,
+    NAVER_CLIENT_SECRET: !!env.NAVER_CLIENT_SECRET,
   };
   let supabase = 'skip';
   if (vars.SUPABASE_URL_is_https && vars.SERVICE_ROLE) {
