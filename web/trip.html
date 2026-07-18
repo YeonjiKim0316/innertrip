@@ -16,6 +16,24 @@
   <link rel="stylesheet" href="theme.css">
   <script src="config.js"></script>
   <script src="ph.js"></script>
+  <style>
+    /* 인쇄: 일정(모든 DAY 펼침) → 예산 → 체크리스트 순으로, 상호작용 요소는 숨김 */
+    @media print {
+      body { background: #fff !important; }
+      #map-wrap, #chatbot-wrap, #tabs, #hdr-widgets, #offline-banner, #pwa-banner,
+      #share, #btn-pw, #font-minus, #font-plus, #edit-title, #geo-note, #place-results,
+      .no-print, .mt-input, select, input, .fix-loc { display: none !important; }
+      main { display: flex; flex-direction: column; padding: 0; max-width: 100%; }
+      section[data-sec="food"], section[data-sec="fx"], section[data-sec="wx"] { display: none !important; }
+      section.sec { display: block !important; order: 9; }
+      section[data-sec="plan"] { order: 1; }
+      section[data-sec="budget"] { order: 2; }
+      section[data-sec="prep"] { order: 3; }
+      .dayblock.hidden { display: block !important; }
+      .mt-card { box-shadow: none !important; border-color: #ccc !important; break-inside: avoid; page-break-inside: avoid; }
+      #itinerary { break-inside: auto; }
+    }
+  </style>
 </head>
 <body>
   <main class="max-w-4xl mx-auto p-3 sm:p-6 pb-24">
@@ -58,11 +76,12 @@
     <!-- 일정·지도 -->
     <section data-sec="plan" class="sec mt-4">
       <!-- sticky 필터 줄: 스크롤해도 상단 고정 -->
-      <div class="sticky top-0 z-30 bg-[#FAFAFA]/95 backdrop-blur -mx-1 px-1 py-2">
+      <div class="sticky top-0 z-30 bg-[#FAFAFA]/95 backdrop-blur -mx-1 px-1 py-2 no-print">
         <div class="flex justify-between items-center gap-2">
           <div id="day-filter" class="flex gap-1 text-xs overflow-x-auto"></div>
           <div class="flex shrink-0 gap-2">
             <input id="place-q" placeholder="🔎 장소 검색…" class="mt-input w-36 sm:w-48 px-2 py-1.5 text-sm">
+            <button onclick="window.print()" class="mt-btn mt-btn-outline text-sm px-3 py-1.5 whitespace-nowrap">🖨 인쇄</button>
             <button onclick="openEdit('places',{})" class="mt-btn mt-btn-primary text-sm px-3 py-1.5 whitespace-nowrap">➕ 직접</button>
           </div>
         </div>
@@ -123,8 +142,9 @@
     <!-- 준비 -->
     <section data-sec="prep" class="sec hidden mt-4 mt-card p-4">
       <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트</h2>
-      <div class="flex mb-3 gap-2">
+      <div class="flex mb-3 gap-2 no-print">
         <input id="ck-input" placeholder="할 일 입력 후 추가…" class="mt-input flex-1 min-w-0 px-3 py-2">
+        <input id="ck-assignee" placeholder="담당자(선택)" class="mt-input w-24 sm:w-28 px-2 py-2 text-sm">
         <button id="ck-add" class="mt-btn mt-btn-primary px-4">추가</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -135,10 +155,11 @@
 
     <!-- 예산 -->
     <section data-sec="budget" class="sec hidden mt-4 mt-card p-4">
-      <div class="flex justify-between items-center mb-2">
+      <div class="flex justify-between items-center mb-2 no-print">
         <h2 class="font-black text-lg">💰 예산</h2>
         <button onclick="openEdit('budget',{})" class="mt-btn mt-btn-primary text-sm px-3 py-1.5">➕ 항목</button>
       </div>
+      <h2 class="font-black text-lg mb-2 hidden print:block">💰 예산</h2>
       <div id="budget-table"></div>
     </section>
 
@@ -174,10 +195,13 @@
     </div>
   </div>
 
-  <!-- PWA 설치 배너 -->
-  <div id="pwa-banner" class="hidden fixed bottom-0 inset-x-0 z-30 bg-[#333333] text-white p-3 flex items-center justify-between gap-2 text-sm">
-    <span>📱 홈 화면에 추가하면 앱처럼 쓸 수 있어요</span>
-    <span class="flex gap-2 shrink-0"><button id="pwa-install" class="mt-btn bg-white text-[#333333] px-3 py-1.5">추가</button><button id="pwa-later" class="underline">나중에</button></span>
+  <!-- 홈 화면에 추가 안내 (모바일 최초 1회) -->
+  <div id="pwa-banner" class="hidden fixed bottom-3 inset-x-3 z-30 mt-card p-3 flex items-center justify-between gap-2 text-sm no-print">
+    <span id="pwa-banner-text" class="flex-1">📱 홈 화면에 추가하면 앱처럼 쓸 수 있어요</span>
+    <span class="flex gap-2 shrink-0 items-center">
+      <button id="pwa-install" class="hidden mt-btn mt-btn-primary text-xs px-3 py-1.5 whitespace-nowrap">추가하기</button>
+      <button id="pwa-close" class="text-[#757575] hover:text-[#333333] text-lg leading-none px-1" title="닫기">✕</button>
+    </span>
   </div>
 
   <!-- AI 가이드 챗봇 -->
@@ -302,7 +326,7 @@
           '<p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
           (showBadge ? ' <button class="fix-loc text-xs bg-[#FFB331]/20 hover:bg-[#FFB331]/30 px-1 rounded-[8px] font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>' : '') + '</p>' +
           '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
-          '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE]">' +
+          '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE] no-print">' +
             '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍 지도</a>' +
             '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️ 편집</button>' +
             '<button data-move="up" data-id="' + p.id + '" class="px-2 bg-[#FAFAFA] hover:bg-[#ececed] border-r border-[#EEEEEE]">↑</button>' +
@@ -357,32 +381,44 @@
       ).join('') : '<p class="text-sm text-[#757575]">음식(kind=food) 항목이 없어요.</p>';
     }
 
-    // ── 예산
+    // ── 예산 (spent = 실제 지출. budgetTotal 헬퍼는 amount 합만 내므로 지출 합은 여기서 직접 계산)
+    function spentTotal(budget) {
+      return (Array.isArray(budget) ? budget : []).reduce((s, b) => s + (Number.isFinite(Number(b.spent)) ? Number(b.spent) : 0), 0);
+    }
     function renderBudget() {
+      const total = budgetTotal(BUDGET), spent = spentTotal(BUDGET), balance = total - spent;
       $('budget-table').innerHTML = BUDGET.length ?
-        '<table class="w-full text-sm"><tbody class="divide-y">' +
+        '<table class="w-full text-sm"><thead><tr class="text-xs text-[#757575]"><td class="pb-1">항목</td><td class="pb-1 text-right">예산</td><td class="pb-1 text-right">지출</td><td class="no-print"></td></tr></thead><tbody class="divide-y">' +
         BUDGET.map((b) => '<tr><td class="py-2">' + esc(b.item) + '</td><td class="font-bold text-right">' + formatWon(b.amount) + '원</td>' +
-          '<td class="text-right whitespace-nowrap pl-2">' +
+          '<td class="text-right">' + (b.spent != null ? formatWon(b.spent) + '원' : '<span class="text-[#757575]">-</span>') + '</td>' +
+          '<td class="text-right whitespace-nowrap pl-2 no-print">' +
           '<button data-edit="budget" data-id="' + b.id + '">✏️</button> ' +
           '<button data-del="budget" data-id="' + b.id + '">🗑</button></td></tr>').join('') +
-        '</tbody><tfoot><tr class="border-t-2 font-black"><td class="py-2">합계</td><td class="text-right text-emerald-700">' + formatWon(budgetTotal(BUDGET)) + '원</td><td></td></tr></tfoot></table>'
+        '</tbody><tfoot>' +
+        '<tr class="border-t-2 font-black"><td class="py-2">예산 합계</td><td class="text-right">' + formatWon(total) + '원</td><td></td><td class="no-print"></td></tr>' +
+        '<tr class="font-black"><td class="py-1">지출 합계</td><td></td><td class="text-right text-emerald-700">' + formatWon(spent) + '원</td><td class="no-print"></td></tr>' +
+        '<tr class="font-black"><td class="py-1">잔액</td><td colspan="2" class="text-right"' + (balance < 0 ? ' style="color:var(--mt-danger)"' : '') + '>' + formatWon(balance) + '원</td><td class="no-print"></td></tr>' +
+        '</tfoot></table>'
         : '<p class="text-sm text-[#757575]">예산 항목이 없어요.</p>';
     }
 
     // ── 체크리스트
     function renderChecklist() {
       const li = (c) => '<li class="flex items-center gap-2" data-id="' + c.id + '">' +
-        '<button data-ck-toggle="' + c.id + '" data-done="' + (!c.done) + '" class="text-lg">' + (c.done ? '⬅' : '➡') + '</button>' +
+        '<button data-ck-toggle="' + c.id + '" data-done="' + (!c.done) + '" class="text-lg no-print">' + (c.done ? '⬅' : '➡') + '</button>' +
         '<span class="flex-1' + (c.done ? ' line-through text-[#757575]' : '') + '">' + esc(c.text) + '</span>' +
-        '<button data-del="checklist" data-id="' + c.id + '" class="text-rose-500">✕</button></li>';
+        (c.assignee ? '<span class="text-xs bg-[#FFF8E1] rounded-full px-1.5 py-0.5 shrink-0">👤' + esc(c.assignee) + '</span>' : '') +
+        '<button data-edit="checklist" data-id="' + c.id + '" class="no-print">✏️</button>' +
+        '<button data-del="checklist" data-id="' + c.id + '" class="text-rose-500 no-print">✕</button></li>';
       $('ck-todo').innerHTML = CHECKLIST.filter((c) => !c.done).map(li).join('') || '<li class="text-xs text-[#757575]">비어 있음</li>';
       $('ck-done').innerHTML = CHECKLIST.filter((c) => c.done).map(li).join('') || '<li class="text-xs text-[#757575]">비어 있음</li>';
     }
     $('ck-add').onclick = async () => {
       const t = $('ck-input').value.trim();
       if (!t) return;
-      $('ck-input').value = '';
-      await crud('checklist', 'create', { text: t });
+      const assignee = $('ck-assignee').value.trim();
+      $('ck-input').value = ''; $('ck-assignee').value = '';
+      await crud('checklist', 'create', assignee ? { text: t, assignee } : { text: t });
     };
     $('ck-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('ck-add').click(); });
 
@@ -426,7 +462,8 @@
       const ed = e.target.closest('[data-edit]');
       if (ed) {
         const table = ed.dataset.edit;
-        const row = (table === 'places' ? PLACES : BUDGET).find((x) => String(x.id) === ed.dataset.id);
+        const src = table === 'places' ? PLACES : table === 'checklist' ? CHECKLIST : BUDGET;
+        const row = src.find((x) => String(x.id) === ed.dataset.id);
         if (row) openEdit(table, row);
         return;
       }
@@ -491,12 +528,22 @@
         { k:'time', label:'시간' }, { k:'memo', label:'메모' },
         { k:'address', label:'주소 (선택 — 입력하면 저장 시 위치를 자동으로 찾아요)' },
       ],
-      budget: [{ k:'item', label:'항목', req:1 }, { k:'amount', label:'금액(원)', type:'number' }, { k:'memo', label:'메모' }],
+      budget: [{ k:'item', label:'항목', req:1 }, { k:'amount', label:'금액(원)', type:'number' }, { k:'spent', label:'지출(원)', type:'number' }, { k:'memo', label:'메모' }],
+      checklist: [{ k:'text', label:'할 일', req:1 }, { k:'assignee', label:'담당자' }],
     };
+    const TABLE_LABEL = { places:'장소', budget:'예산', checklist:'체크리스트' };
+    // edit-helpers.mjs에 없는 필드(checklist)는 여기서 로컬로 변환 — 서버 sanitize가 최종 방어선
+    function checklistFormToPayload(form) {
+      const text = String(form.text == null ? '' : form.text).trim();
+      if (!text) return null;
+      const out = { text, assignee: String(form.assignee == null ? '' : form.assignee).trim() };
+      if (form.id != null && String(form.id) !== '') out.id = form.id;
+      return out;
+    }
     let editState = null;
     window.openEdit = (table, row) => {
       editState = { table, id: row.id ?? null, extra: { lat: row.lat, lng: row.lng } };
-      $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + (table === 'places' ? '장소' : '예산');
+      $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + TABLE_LABEL[table];
       $('modal-fields').innerHTML = FIELDS[table].map((f) => {
         const v = row[f.k] == null ? '' : String(row[f.k]);
         let input;
@@ -515,8 +562,11 @@
       const obj = {};
       e.target.querySelectorAll('[name]').forEach((el) => { obj[el.name] = el.value; });
       if (editState.id) obj.id = editState.id;
-      const payload = editState.table === 'places' ? placeFormToPayload(obj) : budgetFormToPayload(obj);
+      const payload = editState.table === 'places' ? placeFormToPayload(obj)
+        : editState.table === 'checklist' ? checklistFormToPayload(obj)
+        : budgetFormToPayload(obj);
       if (!payload) { $('modal-err').textContent = '필수 항목을 입력하세요'; $('modal-err').classList.remove('hidden'); return; }
+      if (editState.table === 'budget') payload.spent = obj.spent;
       if (editState.extra && payload && editState.table === 'places') {
         if (editState.extra.lat != null) payload.lat = editState.extra.lat;
         if (editState.extra.lng != null) payload.lng = editState.extra.lng;
@@ -852,31 +902,45 @@
     };
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-    // ── PWA 설치 배너
-    let deferredPrompt = null;
-    function hidePwaBanner() {
-      $('pwa-banner').classList.add('hidden');
-      $('chatbot-wrap').classList.remove('bottom-20');
-    }
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      if (!localStorage.getItem('it_pwa_dismissed')) {
+    // ── 홈 화면에 추가(A2HS) 안내: 모바일 최초 1회만. Android/Chrome은 beforeinstallprompt로 실제 설치,
+    // iOS Safari는 해당 이벤트가 없어 "공유 → 홈 화면에 추가" 안내 문구만 보여준다.
+    (function initA2hs() {
+      const KEY = 'it_a2hs_shown';
+      if (localStorage.getItem(KEY)) return;
+      const isMobile = window.matchMedia('(max-width: 767px)').matches;
+      if (!isMobile) return;
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      if (isStandalone) return;
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      let deferredPrompt = null;
+      function showBanner() {
         $('pwa-banner').classList.remove('hidden');
         $('chatbot-wrap').classList.add('bottom-20');
       }
-    });
-    $('pwa-install').onclick = () => {
-      if (deferredPrompt) deferredPrompt.prompt();
-      track('pwa_banner', { action: 'install' });
-      hidePwaBanner();
-      deferredPrompt = null;
-    };
-    $('pwa-later').onclick = () => {
-      localStorage.setItem('it_pwa_dismissed', '1');
-      track('pwa_banner', { action: 'later' });
-      hidePwaBanner();
-    };
+      function hideBanner(mark) {
+        $('pwa-banner').classList.add('hidden');
+        $('chatbot-wrap').classList.remove('bottom-20');
+        if (mark) localStorage.setItem(KEY, '1');
+      }
+      $('pwa-close').onclick = () => { track('a2hs_banner', { action: 'close' }); hideBanner(true); };
+      if (isIos) {
+        $('pwa-banner-text').textContent = '📱 공유 버튼 → "홈 화면에 추가"를 눌러주세요';
+        showBanner();
+      } else {
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          $('pwa-install').classList.remove('hidden');
+          showBanner();
+        });
+        $('pwa-install').onclick = () => {
+          if (deferredPrompt) deferredPrompt.prompt();
+          track('a2hs_banner', { action: 'install' });
+          hideBanner(true);
+          deferredPrompt = null;
+        };
+      }
+    })();
 
     // ── 비밀번호 변경 (세션만으로 허용 — 분실 구제, 상세 근거는 change-password.ts 참고)
     const closePwModal = () => {

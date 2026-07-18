@@ -6,10 +6,10 @@ import { requireTripSession, SessEnv } from '../../../lib/auth';
 // 테이블·필드 화이트리스트 — 이 외의 입력은 전부 버린다
 const TABLES: Record<string, { fields: string[]; required: string[] }> = {
   places: { fields: ['day', 'seq', 'name', 'kind', 'time', 'lat', 'lng', 'memo'], required: ['name'] },
-  budget: { fields: ['item', 'amount', 'memo'], required: ['item'] },
-  checklist: { fields: ['text', 'done'], required: ['text'] },
+  budget: { fields: ['item', 'amount', 'spent', 'memo'], required: ['item'] },
+  checklist: { fields: ['text', 'done', 'assignee'], required: ['text'] },
 };
-const NUM_FIELDS = new Set(['day', 'seq', 'lat', 'lng', 'amount']);
+const NUM_FIELDS = new Set(['day', 'seq', 'lat', 'lng', 'amount', 'spent']);
 const KINDS = ['hotel', 'activity', 'food', 'sight', 'transport', 'etc'];
 
 function sanitize(table: string, body: any, partial: boolean): Record<string, any> | string {
