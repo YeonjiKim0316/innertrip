@@ -2,6 +2,7 @@
 // body: { token, ...fields }  — trip_id는 절대 클라이언트에서 받지 않는다 (세션의 trip으로 강제)
 import { admin, json } from '../../../lib/supa';
 import { requireTripSession, SessEnv } from '../../../lib/auth';
+import { broadcastChange } from '../../../lib/realtime';
 
 // 테이블·필드 화이트리스트 — 이 외의 입력은 전부 버린다
 const TABLES: Record<string, { fields: string[]; required: string[] }> = {
@@ -59,6 +60,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ params, request, e
     if (typeof fields === 'string') return json({ error: fields }, 400);
     const { data, error } = await db.from(table).insert({ ...fields, trip_id: trip.id }).select().single();
     if (error) return json({ error: error.message }, 500);
+    await broadcastChange(env, trip.trip_token);
     return json({ ok: true, row: data });
   }
 
@@ -68,6 +70,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ params, request, e
   if (action === 'delete') {
     const { error } = await db.from(table).delete().eq('id', id).eq('trip_id', trip.id);
     if (error) return json({ error: error.message }, 500);
+    await broadcastChange(env, trip.trip_token);
     return json({ ok: true });
   }
 
@@ -77,5 +80,6 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ params, request, e
   if (!Object.keys(fields).length) return json({ error: '변경할 필드 없음' }, 400);
   const { data, error } = await db.from(table).update(fields).eq('id', id).eq('trip_id', trip.id).select().single();
   if (error) return json({ error: error.message }, 500);
+  await broadcastChange(env, trip.trip_token);
   return json({ ok: true, row: data });
 };

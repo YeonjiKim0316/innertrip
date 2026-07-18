@@ -2,6 +2,7 @@
 // 여기 필드만 늘리면 되고, 클라이언트가 임의 컬럼을 update()에 흘려보낼 수 없게 막아둔다.
 import { admin, json } from '../../lib/supa';
 import { requireTripSession, SessEnv } from '../../lib/auth';
+import { broadcastChange } from '../../lib/realtime';
 
 export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
@@ -36,5 +37,6 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   const { error } = await db.from('trips').update(patch).eq('id', trip.id);
   if (error) return json({ error: '저장 실패: ' + error.message }, 500);
 
+  await broadcastChange(env, trip.trip_token);
   return json(result);
 };

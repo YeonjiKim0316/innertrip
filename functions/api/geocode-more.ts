@@ -4,6 +4,7 @@ import { Env, admin, json, getLiveTrip } from '../lib/supa';
 import { verifySession, getCookie, sessionCookieName } from '../lib/session';
 import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic, naverKeysFrom } from '../lib/geocode';
 import { callGemini, isDomestic } from '../lib/gemini';
+import { broadcastChange } from '../lib/realtime';
 
 interface SessEnv extends Env { SESSION_SECRET: string; }
 
@@ -73,6 +74,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   }
 
   const domesticCorrected = await correctDomesticIfNeeded(db, trip);
+  if (resolved > 0) await broadcastChange(env, trip.trip_token);
 
   // db 재조회 없이 이번 호출 기준으로 계산 — candidates는 이번 호출 시작 시점의 미해결 후보 전체.
   const remaining = Math.max(0, candidates.length - resolved);
@@ -130,5 +132,6 @@ async function handleTranslate(
   }
 
   const domesticCorrected = await correctDomesticIfNeeded(db, trip);
+  if (resolved > 0) await broadcastChange(env, trip.trip_token);
   return json({ processed: targets.length, resolved, translated: true, domesticCorrected });
 }

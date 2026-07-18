@@ -295,7 +295,8 @@
     function kstTodayStr() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
     function isTripEnded() { return !!TRIP.end_date && TRIP.end_date < kstTodayStr(); }
 
-    // ── 데이터 로드 + 5초 폴링 (ponytail: Realtime 대신 폴링 — 동행자는 supabase 계정이 없어 RLS 구독 불가. broadcast 전환은 추후)
+    // ── 데이터 로드 + 폴링 (Realtime broadcast 구독에 성공하면 30초 안전망으로 늘리고,
+    // 키가 없거나 구독 실패 시 5초 폴링 그대로 — graceful degrade)
     async function load(first = false) {
       const r = await fetch('/api/trip/' + token);
       if (r.status === 401) { location.href = '/gate.html?t=' + token; return; }
@@ -307,7 +308,34 @@
       TRIP = d.trip; PLACES = d.places; BUDGET = d.budget; CHECKLIST = d.checklist; activeCount = d.activeCount || 0;
       renderAll(first);
     }
-    setInterval(load, 5000);
+    let pollTimer = null;
+    function setPollInterval(ms) {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(load, ms);
+    }
+    setPollInterval(5000);
+
+    // 탭이 백그라운드에 있다가 다시 보일 때 즉시 1회 갱신 (특히 30초 폴링으로 늘어난 뒤 유용)
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+    // ── Realtime: window.ENV에 Supabase 키가 있으면 broadcast 채널을 구독해 변경을 즉시 반영하고
+    // 폴링은 30초 안전망으로 늘린다. 키가 없거나(config.js 미설정) 구독이 실패/끊기면 5초 폴링 그대로 — graceful degrade.
+    async function setupRealtime() {
+      const url = window.ENV?.SUPABASE_URL, anon = window.ENV?.SUPABASE_ANON;
+      if (!url || !anon) return;
+      try {
+        const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+        const sb = createClient(url, anon);
+        sb.channel('trip:' + token)
+          .on('broadcast', { event: 'changed' }, () => load())
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') setPollInterval(30000);
+            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') setPollInterval(5000);
+          });
+      } catch {
+        // 동적 import·구독 실패 — 5초 폴링 그대로 유지
+      }
+    }
 
     // ── 동시 접속 표시: 5분마다 하트비트 → 서버가 5분 내 활동 세션 수를 activeCount로 응답
     function ensureAnonId() {
@@ -1296,6 +1324,7 @@
     initMap();
     resolveAllCoords();
     heartbeat();
+    setupRealtime();
   </script>
 </body>
 </html>

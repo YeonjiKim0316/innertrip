@@ -2,6 +2,7 @@
 // planner(일정 생성)와 다른 역할: 이미 있는 일정을 안내하고, 요청 시 직접 수정한다.
 import { admin, json } from '../lib/supa';
 import { requireTripSession, SessEnv } from '../lib/auth';
+import { broadcastChange } from '../lib/realtime';
 import { callGeminiAgent, callGeminiSearch, GeminiTool } from '../lib/gemini';
 import { maskPii } from '../lib/pii';
 import { searchPlaces } from './search-place';
@@ -356,6 +357,9 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     { trip_id: trip.id, role: 'user', content: maskPii(question) },
     { trip_id: trip.id, role: 'assistant', content: answer, tools: calledTools.join(',') || null },
   ]);
+
+  // 대화당 1회로 충분 — 여러 도구를 호출해도 broadcast는 한 번만
+  if (edited) await broadcastChange(env, trip.trip_token);
 
   // tools: 진단용 — 어떤 도구가 실제 호출됐는지. 클라이언트는 무시해도 됨.
   return json({ answer, edited, tools: calledTools });
