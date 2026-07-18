@@ -1,6 +1,6 @@
-// 1순위 2.5-flash-lite: 결제 계정 기준 최저가 (기본·그라운딩·도구 호출 지원 확인 2026-07-18).
-// 429/503 시 다음 모델로 폴백 (3.5-flash는 품질 백업).
-const MODELS = ['gemini-2.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.0-flash'];
+// 1순위 3.5-flash-lite: 저가이면서 2.5-lite보다 도구 호출·추론 품질 우수 (사용자 결정 2026-07-18).
+// 429/503 시 다음 모델로 폴백.
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
 // 국내 판정: 해외 지명 키워드가 없고 한국 지명이거나 순한글 짧은 지명이면 국내로 본다.
 // ponytail: 키워드 휴리스틱. 오판 시 사용자 편집(SP4)에서 수정 가능.
@@ -52,9 +52,8 @@ export function extractTripMd(text: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-// 가이드(callGeminiAgent) 전용 모델 우선순위: 다단 도구 호출·id 매칭이 필요해 상위 모델 우선.
-// 호출량이 하루 30회/trip으로 작아 비용 영향 미미.
-const AGENT_MODELS = ['gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+// 가이드(callGeminiAgent)도 동일 우선순위 (사용자 결정: 3.5-flash 대신 3.5-flash-lite).
+const AGENT_MODELS = MODELS;
 
 // Gemini REST 호출. systemPrompt를 주면 그것을, 없으면 기본 프롬프트를 쓴다.
 export async function callGemini(

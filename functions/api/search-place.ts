@@ -32,23 +32,31 @@ async function searchKakao(q: string, destination: string, kakaoKey: string): Pr
 }
 
 async function searchNominatim(q: string, destination: string): Promise<SearchItem[]> {
-  try {
-    const r = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(`${q}, ${destination || ''}`.trim())}&format=jsonv2&limit=5&accept-language=ko`,
-      { headers: { 'User-Agent': 'innertrip/0.1' } },
-    );
-    if (!r.ok) return [];
-    const arr: any[] = await r.json();
-    return (arr || []).map((it) => {
-      const parts = String(it.display_name || '').split(',').map((s: string) => s.trim());
-      return {
-        name: parts[0] || it.display_name || '',
-        address: parts.slice(0, 3).join(', '),
-        lat: Number(it.lat),
-        lng: Number(it.lon),
-      };
-    });
-  } catch { return []; }
+  async function run(query: string): Promise<SearchItem[]> {
+    try {
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=jsonv2&limit=5&accept-language=ko`,
+        { headers: { 'User-Agent': 'innertrip/0.1' } },
+      );
+      if (!r.ok) return [];
+      const arr: any[] = await r.json();
+      return (arr || []).map((it) => {
+        const parts = String(it.display_name || '').split(',').map((s: string) => s.trim());
+        return {
+          name: parts[0] || it.display_name || '',
+          address: parts.slice(0, 3).join(', '),
+          lat: Number(it.lat),
+          lng: Number(it.lon),
+        };
+      });
+    } catch { return []; }
+  }
+
+  const withDest = await run(`${q}, ${destination || ''}`.trim());
+  if (withDest.length) return withDest;
+  // 목적지 접미사가 (특히 도로명) 주소 쿼리를 오염시켜 실존하는 장소도 0건이 되는 경우가 있다 —
+  // geocode.ts geocodeOne의 국내 nominatim 폴백과 같은 이유로 q 단독으로 한 번 더 시도한다.
+  return run(q);
 }
 
 // 국내: kakao → 0건이면 nominatim 폴백. 해외: nominatim만.

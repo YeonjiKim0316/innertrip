@@ -33,7 +33,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   const dest = trip.destination || '';
 
   // day/seq 순으로 안정 정렬 — 페이지가 매번 같은 순서를 가리키게 해서 앞 10곳만 무한 재시도되는 걸 막는다.
-  const { data: places, error } = await db.from('places').select('id, name, kind, lat, lng')
+  const { data: places, error } = await db.from('places').select('id, name, kind, lat, lng, memo')
     .eq('trip_id', trip.id).order('day').order('seq');
   if (error) return json({ error: '조회 실패: ' + error.message }, 500);
 
@@ -64,7 +64,10 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   for (const p of batch) {
     const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget, db);
     if (!g) continue;
-    const { error: upErr } = await db.from('places').update({ lat: g.lat, lng: g.lng }).eq('id', p.id);
+    const payload: any = { lat: g.lat, lng: g.lng };
+    // 좌표가 채워졌으니 카드에 남아있던 '위치 미확인' 메모 문구를 정리한다 — 이미 가진 행 데이터라 추가 조회 없음.
+    if (p.memo) payload.memo = String(p.memo).replace(/\s*·?\s*위치 미확인/g, '').trim();
+    const { error: upErr } = await db.from('places').update(payload).eq('id', p.id);
     if (!upErr) resolved++;
   }
 
@@ -119,7 +122,9 @@ async function handleTranslate(
     if (!newName) continue;
     const g = await geocodeOne(newName, dest, domestic, env.KAKAO_REST_KEY, null, budget, db);
     if (!g) continue;
-    const { error: upErr } = await db.from('places').update({ lat: g.lat, lng: g.lng }).eq('id', p.id);
+    const payload: any = { lat: g.lat, lng: g.lng };
+    if (p.memo) payload.memo = String(p.memo).replace(/\s*·?\s*위치 미확인/g, '').trim();
+    const { error: upErr } = await db.from('places').update(payload).eq('id', p.id);
     if (!upErr) resolved++;
   }
 

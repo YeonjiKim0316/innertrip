@@ -52,6 +52,7 @@ const TOOLS: GeminiTool[] = [
         memo: { type: 'string' },
         lat: { type: 'number', description: '위도 — 확실할 때만, 모르면 생략' },
         lng: { type: 'number', description: '경도 — 확실할 때만, 모르면 생략' },
+        address: { type: 'string', description: '장소의 주소 — 알고 있으면 좌표를 더 정확히 찾는 데 사용' },
       },
       required: ['name'],
     },
@@ -71,6 +72,7 @@ const TOOLS: GeminiTool[] = [
         memo: { type: 'string' },
         lat: { type: 'number' },
         lng: { type: 'number' },
+        address: { type: 'string', description: '장소의 주소 — 알고 있으면 좌표를 더 정확히 찾는 데 사용' },
       },
       required: ['id'],
     },
@@ -182,6 +184,19 @@ async function execTool(
       case 'add_place': {
         if (!args?.name) return { ok: false, error: '장소 이름 필요' };
         const fields = sanitizeArgs('places', args);
+        // 이름은 바뀌는데 좌표가 안 채워지는 걸 막기 위해, LLM이 lat/lng를 안 준 경우 서버가 직접 찾는다.
+        if (fields.lat == null || fields.lng == null) {
+          if (searchPlaceCount.n < SEARCH_PLACE_LIMIT) {
+            searchPlaceCount.n++;
+            const results = await searchPlaces(
+              String(args.address || args.name).slice(0, 100), trip.destination || '', !!trip.is_domestic, env.KAKAO_REST_KEY,
+            );
+            if (results.length) { fields.lat = results[0].lat; fields.lng = results[0].lng; }
+          }
+        }
+        if (fields.lat != null && fields.lng != null && fields.memo) {
+          fields.memo = String(fields.memo).replace(/\s*·?\s*위치 미확인/g, '').trim();
+        }
         const { data, error } = await db.from('places').insert({ ...fields, trip_id: trip.id }).select().single();
         if (error) return { ok: false, error: error.message };
         return { ok: true, id: data.id };
@@ -189,6 +204,27 @@ async function execTool(
       case 'update_place': {
         if (!args?.id) return { ok: false, error: 'id 필요' };
         const fields = sanitizeArgs('places', args);
+        // 이름 변경으로 좌표가 비게 되는 경우를 서버가 직접 메꾼다 — 기존 행의 lat/lng/memo를
+        // 알아야 하므로(자동 검색 필요 여부 판단 + '위치 미확인' 메모 정리) select 1회를 추가로 쓴다.
+        if (args.name) {
+          const { data: row } = await db.from('places').select('lat, lng, memo')
+            .eq('id', args.id).eq('trip_id', trip.id).maybeSingle();
+          const curLat = 'lat' in fields ? fields.lat : row?.lat;
+          const curLng = 'lng' in fields ? fields.lng : row?.lng;
+          if ((curLat == null || curLng == null) && searchPlaceCount.n < SEARCH_PLACE_LIMIT) {
+            searchPlaceCount.n++;
+            const results = await searchPlaces(
+              String(args.address || args.name).slice(0, 100), trip.destination || '', !!trip.is_domestic, env.KAKAO_REST_KEY,
+            );
+            if (results.length) { fields.lat = results[0].lat; fields.lng = results[0].lng; }
+          }
+          const finalLat = 'lat' in fields ? fields.lat : row?.lat;
+          const finalLng = 'lng' in fields ? fields.lng : row?.lng;
+          if (finalLat != null && finalLng != null) {
+            const memoSource = 'memo' in fields ? fields.memo : row?.memo;
+            if (memoSource) fields.memo = String(memoSource).replace(/\s*·?\s*위치 미확인/g, '').trim();
+          }
+        }
         const { error } = await db.from('places').update(fields).eq('id', args.id).eq('trip_id', trip.id);
         if (error) return { ok: false, error: error.message };
         return { ok: true };
