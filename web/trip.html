@@ -506,7 +506,12 @@
     let placeSearchTerm = '';
     function applyPlaceSearchFilter(term) {
       placeSearchTerm = (term || '').trim();
-      if (!placeSearchTerm) { applyDayFilter(curDay); return; }
+      if (!placeSearchTerm) {
+        // 검색이 카드에 직접 붙인 hidden을 걷어내야 day 필터 복원이 온전하다 — 안 걷으면 전부 숨은 채 남는다
+        document.querySelectorAll('#itinerary [data-place-card]').forEach((c) => c.classList.remove('hidden'));
+        applyDayFilter(curDay);
+        return;
+      }
       const t = placeSearchTerm.toLowerCase();
       document.querySelectorAll('.dayblock').forEach((block) => {
         let anyMatch = false;
@@ -1027,7 +1032,7 @@
         }
         $('wx-hourly').innerHTML = hourlyHtml;
         $('wx-daily').innerHTML = d.daily.time.map((t, i) =>
-          '<div class="shrink-0 min-w-[64px] bg-[#FAFAFA] rounded-[8px] py-2 px-1"><div class="text-[#757575]">' + t.slice(5) + '</div>' +
+          '<div class="flex-1 min-w-[44px] bg-[#FAFAFA] rounded-[8px] py-2 px-1"><div class="text-[#757575]">' + t.slice(5) + '</div>' +
           '<div class="text-lg">' + wxEmoji(d.daily.weathercode[i]) + '</div>' +
           '<div class="font-bold">' + Math.round(d.daily.temperature_2m_min[i]) + '/' + Math.round(d.daily.temperature_2m_max[i]) + '°</div></div>').join('');
         $('wx-note').textContent = '';
