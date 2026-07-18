@@ -1,4 +1,6 @@
-const MODELS = ['gemini-3.5-flash', 'gemini-2.0-flash', 'gemini-3.1-flash-lite']; // 무료 티어 쿼터 분리 — 429/503 시 다음 모델로 폴백
+// 1순위 2.5-flash-lite: 결제 계정 기준 최저가 (기본·그라운딩·도구 호출 지원 확인 2026-07-18).
+// 429/503 시 다음 모델로 폴백 (3.5-flash는 품질 백업).
+const MODELS = ['gemini-2.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.0-flash'];
 
 // 국내 판정: 해외 지명 키워드가 없고 한국 지명이거나 순한글 짧은 지명이면 국내로 본다.
 // ponytail: 키워드 휴리스틱. 오판 시 사용자 편집(SP4)에서 수정 가능.
