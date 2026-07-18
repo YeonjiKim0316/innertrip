@@ -5,7 +5,7 @@ import { requireTripSession, SessEnv } from '../../../lib/auth';
 
 // 테이블·필드 화이트리스트 — 이 외의 입력은 전부 버린다
 const TABLES: Record<string, { fields: string[]; required: string[] }> = {
-  places: { fields: ['day', 'seq', 'name', 'kind', 'time', 'lat', 'lng', 'memo'], required: ['name'] },
+  places: { fields: ['day', 'seq', 'name', 'kind', 'time', 'lat', 'lng', 'memo', 'review'], required: ['name'] },
   budget: { fields: ['item', 'amount', 'spent', 'memo'], required: ['item'] },
   checklist: { fields: ['text', 'done', 'assignee'], required: ['text'] },
 };
