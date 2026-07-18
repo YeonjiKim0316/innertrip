@@ -23,7 +23,13 @@
       <div class="flex justify-between items-start gap-3">
         <div class="min-w-0">
           <p class="text-xs text-[#878A93]">🔗 InnerTrip</p>
-          <h1 id="h-title" class="text-2xl sm:text-3xl font-black">불러오는 중…</h1>
+          <h1 id="h-title" class="text-2xl sm:text-3xl font-black inline">불러오는 중…</h1>
+          <button id="edit-title" class="ml-1 text-sm text-[#878A93] hover:text-[#3366FF] align-middle" title="제목 편집">✏️</button>
+          <div id="title-edit" class="hidden mt-1 flex items-center gap-1.5">
+            <input id="title-input" maxlength="80" class="mt-input px-2 py-1 text-lg font-black w-full max-w-xs">
+            <button id="title-save" class="mt-btn mt-btn-primary text-xs px-2 py-1 whitespace-nowrap">저장</button>
+            <button id="title-cancel" class="mt-btn mt-btn-outline text-xs px-2 py-1 whitespace-nowrap">취소</button>
+          </div>
           <p id="h-sub" class="mt-1 text-[#46474C] text-sm"></p>
         </div>
         <div class="text-right shrink-0">
@@ -203,6 +209,7 @@
     const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
     let TRIP = {}, PLACES = [], BUDGET = [], CHECKLIST = [], curDay = 'all', curTab = 'plan';
     let lastJson = '';
+    let editingTitle = false;
     let fixTargetId = null;
     let activeCount = 0;
     let QA_LOG = JSON.parse(sessionStorage.getItem('it_qa_' + token) || '[]');
@@ -255,8 +262,10 @@
     }
 
     function renderAll(first) {
-      $('h-title').textContent = TRIP.title || TRIP.destination || '여행';
-      document.title = (TRIP.title || '여행 카드') + ' · InnerTrip';
+      if (!editingTitle) {
+        $('h-title').textContent = TRIP.title || TRIP.destination || '여행';
+        document.title = (TRIP.title || '여행 카드') + ' · InnerTrip';
+      }
       const sub = [];
       if (TRIP.start_date) sub.push(TRIP.start_date + (TRIP.end_date ? ' ~ ' + TRIP.end_date : ''));
       if (TRIP.destination) sub.push('📍 ' + TRIP.destination);
@@ -888,6 +897,52 @@
         showErr('❌ ' + e.message);
       } finally {
         $('pw-save').disabled = false;
+      }
+    };
+
+    // ── 제목 인라인 편집
+    const openTitleEdit = () => {
+      editingTitle = true;
+      $('title-input').value = TRIP.title || TRIP.destination || '';
+      $('h-title').classList.add('hidden');
+      $('edit-title').classList.add('hidden');
+      $('title-edit').classList.remove('hidden');
+      $('title-input').focus();
+      $('title-input').select();
+    };
+    const closeTitleEdit = () => {
+      editingTitle = false;
+      $('title-edit').classList.add('hidden');
+      $('h-title').classList.remove('hidden');
+      $('edit-title').classList.remove('hidden');
+    };
+    $('edit-title').onclick = openTitleEdit;
+    $('title-cancel').onclick = closeTitleEdit;
+    $('title-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $('title-save').click(); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeTitleEdit(); }
+    });
+    $('title-save').onclick = async () => {
+      const title = $('title-input').value.trim();
+      if (title.length < 1 || title.length > 80) return alert('제목은 1~80자로 입력해주세요');
+      $('title-save').disabled = true;
+      try {
+        const r = await fetch('/api/trip/update-info', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, title }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert(d.error || 'HTTP ' + r.status); return; }
+        TRIP.title = d.title;
+        $('h-title').textContent = d.title;
+        document.title = d.title + ' · InnerTrip';
+        track('title_edited');
+        lastJson = '';   // 다음 폴링에서 서버 상태와 자연 동기화
+        closeTitleEdit();
+      } catch (e) {
+        alert('❌ ' + e.message);
+      } finally {
+        $('title-save').disabled = false;
       }
     };
 
