@@ -8,6 +8,10 @@
   <meta name="theme-color" content="#f59e0b">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon.svg">
+  <meta property="og:title" content="우리 여행 카드 · InnerTrip">
+  <meta property="og:description" content="일정·지도·예산·체크리스트를 한 곳에서">
+  <meta property="og:image" content="https://innertrip.pages.dev/og.png">
+  <meta property="og:type" content="website">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
   <script src="ph.js"></script>
@@ -29,13 +33,13 @@
       </div>
     </header>
 
-    <nav id="tabs" class="grid grid-cols-6 text-xs sm:text-sm font-bold text-center">
-      <button data-tab="plan" class="tabbtn py-2.5 border border-amber-200">🗓 일정</button>
-      <button data-tab="food" class="tabbtn py-2.5 border border-amber-200 border-l-0">🍽 맛집</button>
-      <button data-tab="fx" class="tabbtn py-2.5 border border-amber-200 border-l-0">💱 환율</button>
-      <button data-tab="wx" class="tabbtn py-2.5 border border-amber-200 border-l-0">🌦 날씨</button>
-      <button data-tab="prep" class="tabbtn py-2.5 border border-amber-200 border-l-0">🧳 준비</button>
-      <button data-tab="budget" class="tabbtn py-2.5 border border-amber-200 border-l-0">💰 예산</button>
+    <nav id="tabs" class="flex text-xs sm:text-sm font-bold text-center">
+      <button data-tab="plan" class="tabbtn flex-1 py-2.5 border border-amber-200">🗓 일정</button>
+      <button data-tab="food" class="tabbtn flex-1 py-2.5 border border-amber-200 border-l-0">🍽 맛집</button>
+      <button data-tab="fx" class="tabbtn flex-1 py-2.5 border border-amber-200 border-l-0">💱 환율</button>
+      <button data-tab="wx" class="tabbtn flex-1 py-2.5 border border-amber-200 border-l-0">🌦 날씨</button>
+      <button data-tab="prep" class="tabbtn flex-1 py-2.5 border border-amber-200 border-l-0">🧳 준비</button>
+      <button data-tab="budget" class="tabbtn flex-1 py-2.5 border border-amber-200 border-l-0">💰 예산</button>
     </nav>
 
     <!-- 일정·지도 -->
@@ -157,6 +161,19 @@
     let lastJson = '';
     let fixTargetId = null;
 
+    // ── D-day 배지 (UTC 자정 기준 날짜 차이)
+    function ddayLabel(startDate, endDate) {
+      if (!startDate) return '';
+      const toUtcDay = (s) => { const d = new Date(s + 'T00:00:00Z'); return Math.floor(d.getTime() / 86400000); };
+      const today = Math.floor(Date.now() / 86400000);
+      const start = toUtcDay(startDate);
+      const end = endDate ? toUtcDay(endDate) : start;
+      if (today < start) return 'D-' + (start - today);
+      if (today === start) return 'D-Day';
+      if (today <= end) return 'Day ' + (today - start + 1) + '일차';
+      return '';
+    }
+
     // ── 데이터 로드 + 5초 폴링 (ponytail: Realtime 대신 폴링 — 동행자는 supabase 계정이 없어 RLS 구독 불가. broadcast 전환은 추후)
     async function load(first = false) {
       const r = await fetch('/api/trip/' + token);
@@ -177,7 +194,10 @@
       const sub = [];
       if (TRIP.start_date) sub.push(TRIP.start_date + (TRIP.end_date ? ' ~ ' + TRIP.end_date : ''));
       if (TRIP.destination) sub.push('📍 ' + TRIP.destination);
-      $('h-sub').textContent = sub.join(' · ');
+      let subText = sub.join(' · ');
+      const dday = ddayLabel(TRIP.start_date, TRIP.end_date);
+      if (dday) subText += ' · ' + dday;
+      $('h-sub').textContent = subText;
       if (TRIP.is_domestic) document.querySelector('[data-tab="fx"]').classList.add('hidden');
       renderItinerary(); renderDayFilter(); renderFood(); renderBudget(); renderChecklist();
       drawMarkers();
