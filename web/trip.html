@@ -368,7 +368,8 @@
         const base = await (await fetch('/manifest.json')).json();
         const m = Object.assign({}, base, {
           name, short_name: 'InnerTrip',
-          start_url: location.pathname + location.search,
+          // blob manifest는 상대 start_url을 해석할 base가 없어 invalid로 무시된다 — 절대 URL 필수
+          start_url: location.origin + location.pathname + location.search,
           display: 'standalone',
           icons: (base.icons || []).map((ic) => Object.assign({}, ic, { src: new URL(ic.src, location.origin).href })),
         });

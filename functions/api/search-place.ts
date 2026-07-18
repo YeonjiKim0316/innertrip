@@ -1,6 +1,7 @@
 // 장소 검색 — 국내는 카카오 키워드 검색, 해외는 Nominatim. 결과 최대 5건.
 import { json } from '../lib/supa';
 import { requireTripSession, SessEnv } from '../lib/auth';
+import { isKoreaCoord } from '../lib/geocode';
 
 export interface SearchItem { name: string; address: string; lat: number; lng: number; }
 
@@ -70,6 +71,8 @@ export async function searchPlaces(
       items = await searchKakao(q, destination, kakaoKey);
       // 카카오 쿼터 소진 등으로 0건이면 Nominatim으로 폴백 — 검색이 완전히 죽지 않도록
       if (!items.length) items = await searchNominatim(q, destination);
+      // 국내 여행 검색 결과가 한국 밖이면 오매칭 — 지도 중심을 해외로 끌고 가는 사고 방지
+      items = items.filter((it) => isKoreaCoord(it.lat, it.lng));
     } else {
       items = await searchNominatim(q, destination);
     }

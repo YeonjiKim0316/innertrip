@@ -298,6 +298,8 @@ export async function geocodeOne(
         if (willAttempt()) attempted = true;
         n = await nominatim(budget, clean);
       }
+      // 국내 여행의 결과가 한국 밖이면 오매칭이다 — "G2002"가 라이베리아 도로에 붙는 사고 방지
+      if (n && !isKoreaCoord(n.lat, n.lng)) n = null;
       if (n) { result = n; provider = 'nominatim'; }
     } else {
       // 해외: 다국가 destination("오스트리아, 헝가리, 체코")은 접미사로 붙이면 쿼리가 오염되어
