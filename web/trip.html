@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>여행 카드 · InnerTrip</title>
   <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#3366FF">
+  <meta name="theme-color" content="#FFC107">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon.svg">
   <meta property="og:title" content="우리 여행 카드 · InnerTrip">
@@ -22,43 +22,43 @@
     <header class="mt-card p-5">
       <div class="flex justify-between items-start gap-3">
         <div class="min-w-0">
-          <p class="text-xs text-[#878A93]">🔗 InnerTrip</p>
+          <p class="text-xs text-[#757575]">🔗 InnerTrip</p>
           <h1 id="h-title" class="text-2xl sm:text-3xl font-black inline">불러오는 중…</h1>
-          <button id="edit-title" class="ml-1 text-sm text-[#878A93] hover:text-[#3366FF] align-middle" title="제목 편집">✏️</button>
+          <button id="edit-title" class="ml-1 text-sm text-[#757575] hover:text-[#FFC107] align-middle" title="제목 편집">✏️</button>
           <div id="title-edit" class="hidden mt-1 flex items-center gap-1.5">
             <input id="title-input" maxlength="80" class="mt-input px-2 py-1 text-lg font-black w-full max-w-xs">
             <button id="title-save" class="mt-btn mt-btn-primary text-xs px-2 py-1 whitespace-nowrap">저장</button>
             <button id="title-cancel" class="mt-btn mt-btn-outline text-xs px-2 py-1 whitespace-nowrap">취소</button>
           </div>
-          <p id="h-sub" class="mt-1 text-[#46474C] text-sm"></p>
+          <p id="h-sub" class="mt-1 text-[#757575] text-sm"></p>
         </div>
         <div class="text-right shrink-0">
           <button id="share" class="mt-btn mt-btn-primary text-sm px-3 py-2">📋 링크 복사</button>
-          <p id="online" class="mt-2 text-xs text-[#878A93]"></p>
-          <button id="btn-pw" class="mt-1 text-xs text-[#878A93] hover:text-[#171719] underline">🔒 비밀번호 변경</button>
+          <p id="online" class="mt-2 text-xs text-[#757575]"></p>
+          <button id="btn-pw" class="mt-1 text-xs text-[#757575] hover:text-[#333333] underline">🔒 비밀번호 변경</button>
           <div class="mt-1 text-xs"><button id="font-minus" class="mt-chip mt-chip-off px-1.5 py-0.5">가-</button><button id="font-plus" class="mt-chip mt-chip-off px-1.5 py-0.5 ml-1">가+</button></div>
         </div>
       </div>
-      <div id="hdr-widgets" class="mt-3 pt-3 border-t border-[#E1E2E4] flex flex-col sm:flex-row gap-2 text-sm">
-        <div id="hdr-wx" class="flex-1 flex gap-1 items-center overflow-x-auto"><span class="text-[#878A93] text-xs shrink-0">🌦</span></div>
+      <div id="hdr-widgets" class="mt-3 pt-3 border-t border-[#EEEEEE] flex flex-col sm:flex-row gap-2 text-sm">
+        <div id="hdr-wx" class="flex-1 flex gap-1 items-center overflow-x-auto"><span class="text-[#757575] text-xs shrink-0">🌦</span></div>
         <div id="hdr-fx" class="flex gap-2 items-center text-xs"></div>
       </div>
     </header>
     <div id="offline-banner" class="hidden bg-stone-700 text-white text-xs text-center py-1.5 rounded-[12px] mt-2">📡 오프라인 — 마지막 저장본을 보여드리고 있어요. 편집은 연결 후에.</div>
 
     <nav id="tabs" class="flex text-xs sm:text-sm font-bold text-center mt-3">
-      <button data-tab="plan" class="tabbtn flex-1 py-2.5 border-b-2 border-[#3366FF] text-[#3366FF]">🗓 일정</button>
-      <button data-tab="food" class="tabbtn flex-1 py-2.5 border-b border-[#E1E2E4] text-[#878A93]">🍽 맛집</button>
-      <button data-tab="fx" class="tabbtn flex-1 py-2.5 border-b border-[#E1E2E4] text-[#878A93]">💱 환율</button>
-      <button data-tab="wx" class="tabbtn flex-1 py-2.5 border-b border-[#E1E2E4] text-[#878A93]">🌦 날씨</button>
-      <button data-tab="prep" class="tabbtn flex-1 py-2.5 border-b border-[#E1E2E4] text-[#878A93]">🧳 준비</button>
-      <button data-tab="budget" class="tabbtn flex-1 py-2.5 border-b border-[#E1E2E4] text-[#878A93]">💰 예산</button>
+      <button data-tab="plan" class="tabbtn flex-1 py-2.5 border-b-2 border-[#FFC107] text-[#FFC107]">🗓 일정</button>
+      <button data-tab="food" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🍽 맛집</button>
+      <button data-tab="fx" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">💱 환율</button>
+      <button data-tab="wx" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🌦 날씨</button>
+      <button data-tab="prep" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">🧳 준비</button>
+      <button data-tab="budget" class="tabbtn flex-1 py-2.5 border-b border-[#EEEEEE] text-[#757575]">💰 예산</button>
     </nav>
 
     <!-- 일정·지도 -->
     <section data-sec="plan" class="sec mt-4">
       <!-- sticky 필터 줄: 스크롤해도 상단 고정 -->
-      <div class="sticky top-0 z-30 bg-[#F7F7F8]/95 backdrop-blur -mx-1 px-1 py-2">
+      <div class="sticky top-0 z-30 bg-[#FAFAFA]/95 backdrop-blur -mx-1 px-1 py-2">
         <div class="flex justify-between items-center gap-2">
           <div id="day-filter" class="flex gap-1 text-xs overflow-x-auto"></div>
           <div class="flex shrink-0 gap-2">
@@ -67,8 +67,8 @@
           </div>
         </div>
       </div>
-      <p id="geo-note" class="text-xs text-[#878A93] mb-1"></p>
-      <ul id="place-results" class="hidden mt-card text-sm mb-2 divide-y divide-[#E1E2E4]"></ul>
+      <p id="geo-note" class="text-xs text-[#757575] mb-1"></p>
+      <ul id="place-results" class="hidden mt-card text-sm mb-2 divide-y divide-[#EEEEEE]"></ul>
 
       <!-- 모바일: 지도 위·sticky / 데스크톱(lg+): 우측 컬럼 sticky -->
       <div class="lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
@@ -79,8 +79,8 @@
               <h2 class="font-black text-sm lg:text-lg">🗺 지도</h2>
               <button id="map-toggle" class="lg:hidden mt-chip mt-chip-off text-xs px-2 py-1">▲ 접기</button>
             </div>
-            <div id="map" class="w-full border border-[#E1E2E4] rounded-[12px] overflow-hidden h-[38vh] lg:h-[calc(100vh-9rem)]"></div>
-            <p id="map-note" class="text-xs text-[#878A93] mt-1"></p>
+            <div id="map" class="w-full border border-[#EEEEEE] rounded-[12px] overflow-hidden h-[38vh] lg:h-[calc(100vh-9rem)]"></div>
+            <p id="map-note" class="text-xs text-[#757575] mt-1"></p>
           </div>
         </div>
         <div class="lg:order-1 mt-3 lg:mt-0">
@@ -96,28 +96,28 @@
 
     <!-- 환율 -->
     <section data-sec="fx" class="sec hidden mt-4 mt-card p-4">
-      <h2 class="font-black text-lg mb-1">💱 환율 계산기 <span id="fx-ccy-label" class="text-sm font-normal text-[#878A93]"></span></h2>
+      <h2 class="font-black text-lg mb-1">💱 환율 계산기 <span id="fx-ccy-label" class="text-sm font-normal text-[#757575]"></span></h2>
       <div id="fx-ccys" class="flex gap-1 mb-2"></div>
       <div class="grid grid-cols-2 gap-2 items-center mt-3">
         <div>
           <input id="fx-local" type="number" value="30" class="mt-input w-full px-3 py-2 text-lg text-right">
-          <p id="fx-local-ccy" class="text-xs text-[#878A93] text-right mt-1">현지 통화</p>
+          <p id="fx-local-ccy" class="text-xs text-[#757575] text-right mt-1">현지 통화</p>
         </div>
         <div>
           <input id="fx-krw" type="number" class="mt-input w-full px-3 py-2 text-lg text-right">
-          <p class="text-xs text-[#878A93] text-right mt-1">KRW (원)</p>
+          <p class="text-xs text-[#757575] text-right mt-1">KRW (원)</p>
         </div>
       </div>
-      <p id="fx-rate" class="mt-3 text-sm text-[#46474C]"></p>
-      <p id="fx-note" class="text-xs text-[#878A93] mt-1"></p>
+      <p id="fx-rate" class="mt-3 text-sm text-[#757575]"></p>
+      <p id="fx-note" class="text-xs text-[#757575] mt-1"></p>
     </section>
 
     <!-- 날씨 -->
     <section data-sec="wx" class="sec hidden mt-4 mt-card p-4">
-      <h2 class="font-black text-lg mb-1">🌦 날씨 <span id="wx-label" class="text-sm font-normal text-[#878A93]"></span></h2>
+      <h2 class="font-black text-lg mb-1">🌦 날씨 <span id="wx-label" class="text-sm font-normal text-[#757575]"></span></h2>
       <div id="wx-hourly" class="mt-2 overflow-x-auto whitespace-nowrap text-center text-sm"></div>
       <div id="wx-daily" class="mt-3 grid grid-cols-7 gap-1 text-center text-xs"></div>
-      <p id="wx-note" class="text-xs text-[#878A93] mt-2"></p>
+      <p id="wx-note" class="text-xs text-[#757575] mt-2"></p>
     </section>
 
     <!-- 준비 -->
@@ -128,7 +128,7 @@
         <button id="ck-add" class="mt-btn mt-btn-primary px-4">추가</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <div class="bg-[#F7F7F8] rounded-[12px] p-3"><p class="text-sm font-bold mb-2">📋 TODO</p><ul id="ck-todo" class="space-y-1.5"></ul></div>
+        <div class="bg-[#FAFAFA] rounded-[12px] p-3"><p class="text-sm font-bold mb-2">📋 TODO</p><ul id="ck-todo" class="space-y-1.5"></ul></div>
         <div class="bg-emerald-50 rounded-[12px] p-3"><p class="text-sm font-bold text-emerald-700 mb-2">✅ DONE</p><ul id="ck-done" class="space-y-1.5"></ul></div>
       </div>
     </section>
@@ -142,7 +142,7 @@
       <div id="budget-table"></div>
     </section>
 
-    <p class="my-6 text-xs text-[#878A93] text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
+    <p class="my-6 text-xs text-[#757575] text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
   </main>
 
   <!-- 편집 모달 -->
@@ -175,22 +175,22 @@
   </div>
 
   <!-- PWA 설치 배너 -->
-  <div id="pwa-banner" class="hidden fixed bottom-0 inset-x-0 z-30 bg-[#171719] text-white p-3 flex items-center justify-between gap-2 text-sm">
+  <div id="pwa-banner" class="hidden fixed bottom-0 inset-x-0 z-30 bg-[#333333] text-white p-3 flex items-center justify-between gap-2 text-sm">
     <span>📱 홈 화면에 추가하면 앱처럼 쓸 수 있어요</span>
-    <span class="flex gap-2 shrink-0"><button id="pwa-install" class="mt-btn bg-white text-[#171719] px-3 py-1.5">추가</button><button id="pwa-later" class="underline">나중에</button></span>
+    <span class="flex gap-2 shrink-0"><button id="pwa-install" class="mt-btn bg-white text-[#333333] px-3 py-1.5">추가</button><button id="pwa-later" class="underline">나중에</button></span>
   </div>
 
   <!-- AI 가이드 챗봇 -->
   <div id="chatbot-wrap" class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
     <div id="qa" class="hidden mb-3 w-[92vw] max-w-sm h-[26rem] mt-card shadow-2xl overflow-hidden flex flex-col">
-      <div class="bg-[#3366FF] text-white px-4 py-3 flex justify-between items-center">
+      <div class="bg-[#FFC107] text-[#333333] px-4 py-3 flex justify-between items-center">
         <p class="font-black text-sm">🤖 AI 가이드 <span id="qa-count" class="text-[10px] text-white/60"></span></p>
         <button id="qa-close" class="text-white/80 hover:text-white text-xl leading-none">×</button>
       </div>
-      <div id="qa-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-sm bg-[#F7F7F8]">
-        <div class="bg-white border border-[#E1E2E4] rounded-2xl px-3 py-2 shadow-sm inline-block">일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-[#878A93]">예: "Day 2에 카페 추가해줘", "근처 맛집 검색"</span></div>
+      <div id="qa-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-sm bg-[#FAFAFA]">
+        <div class="bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm inline-block">일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-[#757575]">예: "Day 2에 카페 추가해줘", "근처 맛집 검색"</span></div>
       </div>
-      <div class="p-2 border-t border-[#E1E2E4] flex gap-2">
+      <div class="p-2 border-t border-[#EEEEEE] flex gap-2">
         <input id="qa-input" placeholder="질문 입력…" class="mt-input flex-1 min-w-0 px-3 py-2 text-sm">
         <button id="qa-send" class="mt-btn mt-btn-primary px-4 text-sm">전송</button>
       </div>
@@ -301,13 +301,13 @@
         '<div class="flex-1 p-3 min-w-0">' +
           '<p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
           (showBadge ? ' <button class="fix-loc text-xs bg-[#FFB331]/20 hover:bg-[#FFB331]/30 px-1 rounded-[8px] font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>' : '') + '</p>' +
-          '<p class="text-sm text-[#46474C] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
-          '<div class="flex mt-2 text-sm font-bold border-t border-[#E1E2E4]">' +
-            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#E1E2E4]">📍 지도</a>' +
-            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#EBF1FF] hover:bg-[#dde8ff] text-[#3366FF] py-1.5 border-r border-[#E1E2E4]">✏️ 편집</button>' +
-            '<button data-move="up" data-id="' + p.id + '" class="px-2 bg-[#F7F7F8] hover:bg-[#ececed] border-r border-[#E1E2E4]">↑</button>' +
-            '<button data-move="down" data-id="' + p.id + '" class="px-2 bg-[#F7F7F8] hover:bg-[#ececed] border-r border-[#E1E2E4]">↓</button>' +
-            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#F7F7F8] hover:bg-[#ececed] text-[#46474C] py-1.5">🗑 삭제</button>' +
+          '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
+          '<div class="flex mt-2 text-sm font-bold border-t border-[#EEEEEE]">' +
+            '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-50 hover:bg-sky-100 text-sky-900 py-1.5 border-r border-[#EEEEEE]">📍 지도</a>' +
+            '<button data-edit="places" data-id="' + p.id + '" class="flex-1 bg-[#FFF8E1] hover:bg-[#dde8ff] text-[#FFC107] py-1.5 border-r border-[#EEEEEE]">✏️ 편집</button>' +
+            '<button data-move="up" data-id="' + p.id + '" class="px-2 bg-[#FAFAFA] hover:bg-[#ececed] border-r border-[#EEEEEE]">↑</button>' +
+            '<button data-move="down" data-id="' + p.id + '" class="px-2 bg-[#FAFAFA] hover:bg-[#ececed] border-r border-[#EEEEEE]">↓</button>' +
+            '<button data-del="places" data-id="' + p.id + '" class="flex-1 bg-[#FAFAFA] hover:bg-[#ececed] text-[#757575] py-1.5">🗑 삭제</button>' +
           '</div>' +
         '</div></div>';
     }
@@ -317,9 +317,9 @@
       $('itinerary').innerHTML = groups.length ? groups.map((g) => {
         const m = dayMeta(g.day);
         return '<div class="dayblock" data-day="' + (g.day ?? 'none') + '">' +
-          '<p class="font-black text-xl mb-2 lg:sticky lg:top-14 lg:z-10 lg:bg-[#F7F7F8]/95 lg:backdrop-blur lg:py-1" style="color:' + m.color + '">' + m.label + '</p>' +
+          '<p class="font-black text-xl mb-2 lg:sticky lg:top-14 lg:z-10 lg:bg-[#FAFAFA]/95 lg:backdrop-blur lg:py-1" style="color:' + m.color + '">' + m.label + '</p>' +
           g.items.map(placeCard).join('') + '</div>';
-      }).join('') : '<p class="text-sm text-[#878A93]">일정이 없어요. ➕ 장소로 추가하세요.</p>';
+      }).join('') : '<p class="text-sm text-[#757575]">일정이 없어요. ➕ 장소로 추가하세요.</p>';
       applyDayFilter(curDay);
     }
 
@@ -352,9 +352,9 @@
       const foods = foodPlaces(PLACES);
       $('food-list').innerHTML = foods.length ? foods.map((p) =>
         '<div class="mt-card p-4"><p class="font-bold">🍽 ' + esc(p.name) + '</p>' +
-        '<p class="text-sm text-[#46474C] mt-1">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
+        '<p class="text-sm text-[#757575] mt-1">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
         '<a class="text-sky-700 underline text-sm" target="_blank" rel="noopener" href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '">📍 지도</a></div>'
-      ).join('') : '<p class="text-sm text-[#878A93]">음식(kind=food) 항목이 없어요.</p>';
+      ).join('') : '<p class="text-sm text-[#757575]">음식(kind=food) 항목이 없어요.</p>';
     }
 
     // ── 예산
@@ -366,17 +366,17 @@
           '<button data-edit="budget" data-id="' + b.id + '">✏️</button> ' +
           '<button data-del="budget" data-id="' + b.id + '">🗑</button></td></tr>').join('') +
         '</tbody><tfoot><tr class="border-t-2 font-black"><td class="py-2">합계</td><td class="text-right text-emerald-700">' + formatWon(budgetTotal(BUDGET)) + '원</td><td></td></tr></tfoot></table>'
-        : '<p class="text-sm text-[#878A93]">예산 항목이 없어요.</p>';
+        : '<p class="text-sm text-[#757575]">예산 항목이 없어요.</p>';
     }
 
     // ── 체크리스트
     function renderChecklist() {
       const li = (c) => '<li class="flex items-center gap-2" data-id="' + c.id + '">' +
         '<button data-ck-toggle="' + c.id + '" data-done="' + (!c.done) + '" class="text-lg">' + (c.done ? '⬅' : '➡') + '</button>' +
-        '<span class="flex-1' + (c.done ? ' line-through text-[#878A93]' : '') + '">' + esc(c.text) + '</span>' +
+        '<span class="flex-1' + (c.done ? ' line-through text-[#757575]' : '') + '">' + esc(c.text) + '</span>' +
         '<button data-del="checklist" data-id="' + c.id + '" class="text-rose-500">✕</button></li>';
-      $('ck-todo').innerHTML = CHECKLIST.filter((c) => !c.done).map(li).join('') || '<li class="text-xs text-[#878A93]">비어 있음</li>';
-      $('ck-done').innerHTML = CHECKLIST.filter((c) => c.done).map(li).join('') || '<li class="text-xs text-[#878A93]">비어 있음</li>';
+      $('ck-todo').innerHTML = CHECKLIST.filter((c) => !c.done).map(li).join('') || '<li class="text-xs text-[#757575]">비어 있음</li>';
+      $('ck-done').innerHTML = CHECKLIST.filter((c) => c.done).map(li).join('') || '<li class="text-xs text-[#757575]">비어 있음</li>';
     }
     $('ck-add').onclick = async () => {
       const t = $('ck-input').value.trim();
@@ -462,8 +462,8 @@
         const d = await r.json().catch(() => ({ items: [] }));
         const items = d.items || [];
         resUl.innerHTML = items.length ? items.map((it, i) =>
-          '<li class="px-3 py-2 cursor-pointer hover:bg-[#F7F7F8]" data-i="' + i + '"><b>' + esc(it.name) + '</b><br><span class="text-xs text-[#878A93]">' + esc(it.address || '') + '</span></li>'
-        ).join('') : '<li class="px-3 py-2 text-[#878A93]">결과 없음</li>';
+          '<li class="px-3 py-2 cursor-pointer hover:bg-[#FAFAFA]" data-i="' + i + '"><b>' + esc(it.name) + '</b><br><span class="text-xs text-[#757575]">' + esc(it.address || '') + '</span></li>'
+        ).join('') : '<li class="px-3 py-2 text-[#757575]">결과 없음</li>';
         resUl._items = items;
         resUl.classList.remove('hidden');
       }, 500);
@@ -502,7 +502,7 @@
         if (f.type === 'select') input = '<select name="' + f.k + '" class="mt-input w-full px-2 py-1.5">' +
           f.opts.map((o) => '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
         else input = '<input name="' + f.k + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '" class="mt-input w-full px-2 py-1.5"' + (f.req ? ' required' : '') + (f.type === 'number' ? ' step="any"' : '') + '>';
-        return '<label class="block text-xs text-[#878A93]">' + f.label + input + '</label>';
+        return '<label class="block text-xs text-[#757575]">' + f.label + input + '</label>';
       }).join('');
       $('modal-err').classList.add('hidden');
       $('modal').classList.remove('hidden'); $('modal').classList.add('flex');
@@ -531,8 +531,8 @@
       document.querySelectorAll('.sec').forEach((s) => s.classList.toggle('hidden', s.dataset.sec !== name));
       document.querySelectorAll('.tabbtn').forEach((b) => {
         const on = b.dataset.tab === name;
-        b.classList.toggle('text-[#3366FF]', on); b.classList.toggle('border-b-2', on); b.classList.toggle('border-[#3366FF]', on);
-        b.classList.toggle('text-[#878A93]', !on); b.classList.toggle('border-b', !on); b.classList.toggle('border-[#E1E2E4]', !on);
+        b.classList.toggle('text-[#FFC107]', on); b.classList.toggle('border-b-2', on); b.classList.toggle('border-[#FFC107]', on);
+        b.classList.toggle('text-[#757575]', !on); b.classList.toggle('border-b', !on); b.classList.toggle('border-[#EEEEEE]', !on);
       });
       if (name === 'plan' && window._mapResize) setTimeout(window._mapResize, 60);
     }
@@ -551,8 +551,8 @@
           const el = document.querySelector('[data-place-card="' + p.id + '"]');
           if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            el.classList.add('ring-2', 'ring-[#3366FF]');
-            setTimeout(() => el.classList.remove('ring-2', 'ring-[#3366FF]'), 2000);
+            el.classList.add('ring-2', 'ring-[#FFC107]');
+            setTimeout(() => el.classList.remove('ring-2', 'ring-[#FFC107]'), 2000);
           }
         },
       });
@@ -616,8 +616,8 @@
         let hourlyHtml = '';
         for (let i = 0; i < Math.min(h.time.length, 72); i += 3) {
           const t = h.time[i];
-          hourlyHtml += '<div class="inline-block px-2 py-1 mx-0.5 bg-[#F7F7F8] rounded-[8px]">' +
-            '<div class="text-xs text-[#878A93]">' + t.slice(5, 10) + '</div>' +
+          hourlyHtml += '<div class="inline-block px-2 py-1 mx-0.5 bg-[#FAFAFA] rounded-[8px]">' +
+            '<div class="text-xs text-[#757575]">' + t.slice(5, 10) + '</div>' +
             '<div class="font-bold">' + t.slice(11, 16) + '</div>' +
             '<div class="text-xl">' + wxEmoji(h.weathercode[i]) + '</div>' +
             '<div>' + Math.round(h.temperature_2m[i]) + '°</div>' +
@@ -625,7 +625,7 @@
         }
         $('wx-hourly').innerHTML = hourlyHtml;
         $('wx-daily').innerHTML = d.daily.time.map((t, i) =>
-          '<div class="bg-[#F7F7F8] rounded-[8px] py-2"><div class="text-[#878A93]">' + t.slice(5) + '</div>' +
+          '<div class="bg-[#FAFAFA] rounded-[8px] py-2"><div class="text-[#757575]">' + t.slice(5) + '</div>' +
           '<div class="text-lg">' + wxEmoji(d.daily.weathercode[i]) + '</div>' +
           '<div class="font-bold">' + Math.round(d.daily.temperature_2m_min[i]) + '/' + Math.round(d.daily.temperature_2m_max[i]) + '°</div></div>').join('');
         $('wx-note').textContent = '';
@@ -636,15 +636,15 @@
     // ── 헤더 날씨 요약(오늘부터 3일) — loadWx가 받은 daily 데이터 재사용 (별도 fetch 없음)
     function renderHdrWx(daily, targetName) {
       const wx = $('hdr-wx');
-      if (!daily) { wx.innerHTML = '<span class="text-[#878A93] text-xs shrink-0">🌦</span><span id="hdr-wx-label" class="text-[#878A93] text-xs"></span>'; return; }
+      if (!daily) { wx.innerHTML = '<span class="text-[#757575] text-xs shrink-0">🌦</span><span id="hdr-wx-label" class="text-[#757575] text-xs"></span>'; return; }
       const n = Math.min(3, daily.time.length);
-      let html = '<span class="text-[#878A93] text-xs shrink-0">🌦</span>';
+      let html = '<span class="text-[#757575] text-xs shrink-0">🌦</span>';
       for (let i = 0; i < n; i++) {
         const [mm, dd] = daily.time[i].slice(5).split('-');
-        html += '<span class="bg-[#F7F7F8] border border-[#E1E2E4] rounded-[8px] px-2 py-1 whitespace-nowrap">' + Number(mm) + '/' + Number(dd) + ' ' + wxEmoji(daily.weathercode[i]) +
+        html += '<span class="bg-[#FAFAFA] border border-[#EEEEEE] rounded-[8px] px-2 py-1 whitespace-nowrap">' + Number(mm) + '/' + Number(dd) + ' ' + wxEmoji(daily.weathercode[i]) +
           ' ' + Math.round(daily.temperature_2m_min[i]) + '/' + Math.round(daily.temperature_2m_max[i]) + '°</span>';
       }
-      html += '<span id="hdr-wx-label" class="text-[#878A93] text-xs">· ' + esc(targetName || '') + ' 기준</span>';
+      html += '<span id="hdr-wx-label" class="text-[#757575] text-xs">· ' + esc(targetName || '') + ' 기준</span>';
       wx.innerHTML = html;
     }
 
@@ -745,7 +745,7 @@
     function renderHdrFx(ccy, rate) {
       const el = $('hdr-fx');
       if (TRIP.is_domestic || !ccy || !rate) { el.innerHTML = ''; return; }
-      el.innerHTML = '<span class="bg-[#F7F7F8] border border-[#E1E2E4] rounded-[8px] px-2 py-1">1 ' + ccy + ' ≈ ' + Math.round(rate).toLocaleString('en-US') + '원</span>';
+      el.innerHTML = '<span class="bg-[#FAFAFA] border border-[#EEEEEE] rounded-[8px] px-2 py-1">1 ' + ccy + ' ≈ ' + Math.round(rate).toLocaleString('en-US') + '원</span>';
     }
 
     // ── AI 가이드
@@ -755,8 +755,8 @@
       const div = document.createElement('div');
       div.className = who === 'user' ? 'text-right' : '';
       const b = document.createElement('div');
-      b.className = who === 'user' ? 'inline-block bg-[#3366FF] text-white rounded-2xl px-3 py-2 max-w-[85%] text-left whitespace-pre-wrap'
-        : 'inline-block bg-white border border-[#E1E2E4] rounded-2xl px-3 py-2 shadow-sm max-w-[85%] whitespace-pre-wrap';
+      b.className = who === 'user' ? 'inline-block bg-[#FFC107] text-[#333333] rounded-2xl px-3 py-2 max-w-[85%] text-left whitespace-pre-wrap'
+        : 'inline-block bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm max-w-[85%] whitespace-pre-wrap';
       b.textContent = text;
       div.appendChild(b);
       $('qa-msgs').appendChild(div);

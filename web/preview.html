@@ -19,12 +19,12 @@
     <header class="mt-card p-5">
       <div class="flex justify-between items-start gap-3">
         <div>
-          <p class="text-xs text-[#878A93]">InnerTrip 미리보기</p>
+          <p class="text-xs text-[#757575]">InnerTrip 미리보기</p>
           <h1 id="h-title" class="text-2xl sm:text-3xl font-black">불러오는 중…</h1>
-          <p id="h-sub" class="mt-1 text-[#46474C] text-sm"></p>
+          <p id="h-sub" class="mt-1 text-[#757575] text-sm"></p>
         </div>
         <div class="text-right shrink-0">
-          <p id="countdown-label" class="text-xs text-[#878A93]">샘플 만료까지</p>
+          <p id="countdown-label" class="text-xs text-[#757575]">샘플 만료까지</p>
           <p id="countdown" class="text-2xl font-black tabular-nums">--:--</p>
         </div>
       </div>
@@ -43,8 +43,8 @@
 
     <section class="mt-4 mt-card p-4">
       <h2 class="font-black text-lg mb-2">🗺 지도</h2>
-      <div id="map" class="w-full border border-[#E1E2E4] rounded-[12px] overflow-hidden" style="height:340px"></div>
-      <p id="map-note" class="text-xs text-[#878A93] mt-1"></p>
+      <div id="map" class="w-full border border-[#EEEEEE] rounded-[12px] overflow-hidden" style="height:340px"></div>
+      <p id="map-note" class="text-xs text-[#757575] mt-1"></p>
     </section>
 
     <section id="budget-sec" class="hidden mt-4 mt-card p-4">
@@ -53,17 +53,17 @@
     </section>
 
     <section id="ck-sec" class="hidden mt-4 mt-card p-4">
-      <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트 <span class="text-xs font-normal text-[#878A93]">(결제 후 편집 가능)</span></h2>
+      <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트 <span class="text-xs font-normal text-[#757575]">(결제 후 편집 가능)</span></h2>
       <ul id="checklist" class="text-sm space-y-1"></ul>
     </section>
 
-    <p class="my-6 text-xs text-[#878A93] text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
+    <p class="my-6 text-xs text-[#757575] text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
   </main>
 
   <div id="apply-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
     <div class="mt-card p-5 w-full max-w-sm">
       <h2 class="text-lg font-black mb-1">🚀 베타 이용 신청</h2>
-      <p class="text-xs text-[#878A93] mb-3">확인 후 무료로 발급해드려요. 연락처는 발급 안내에만 쓰고 여행 카드 만료 시 함께 삭제돼요.</p>
+      <p class="text-xs text-[#757575] mb-3">확인 후 무료로 발급해드려요. 연락처는 발급 안내에만 쓰고 여행 카드 만료 시 함께 삭제돼요.</p>
       <input id="apply-contact" placeholder="이메일 또는 전화번호" class="mt-input w-full px-3 py-2">
       <p id="apply-err" class="hidden text-sm text-red-600 mt-2"></p>
       <div class="flex mt-3 gap-2">
@@ -126,8 +126,8 @@
             '<div class="mt-card overflow-hidden border-l-4 flex mb-2" style="border-left-color:' + color + '">' +
             '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0 rounded-l-[12px]" style="background:' + color + '">' + esc(p.seq ?? '·') + '</div>' +
             '<div class="p-3 min-w-0"><p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
-            (p.lat == null ? ' <span class="text-xs bg-[#FFB331]/20 text-[#171719] px-1 rounded-[8px] font-bold">📍위치 미확인</span>' : '') + '</p>' +
-            '<p class="text-sm text-[#46474C] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p></div></div>'
+            (p.lat == null ? ' <span class="text-xs bg-[#FFB331]/20 text-[#333333] px-1 rounded-[8px] font-bold">📍위치 미확인</span>' : '') + '</p>' +
+            '<p class="text-sm text-[#757575] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p></div></div>'
           ).join('') + '</div>';
       }).join('');
 

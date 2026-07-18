@@ -14,7 +14,7 @@
   <main class="max-w-5xl mx-auto p-3 sm:p-6 pb-24">
     <header class="mt-card p-5 mb-6 flex justify-between items-center">
       <div>
-        <p class="text-xs text-[#878A93]">🔗 InnerTrip</p>
+        <p class="text-xs text-[#757575]">🔗 InnerTrip</p>
         <h1 class="text-2xl sm:text-3xl font-black">관리자</h1>
       </div>
       <button id="logout" class="hidden mt-btn mt-btn-outline text-sm px-3 py-2">로그아웃</button>
@@ -27,11 +27,11 @@
       <div class="mt-card p-6">
         <h2 class="font-black text-lg mb-4">관리자 로그인</h2>
         <form id="login-form" class="space-y-3">
-          <label class="block text-xs text-[#878A93]">
+          <label class="block text-xs text-[#757575]">
             이메일
             <input id="login-email" type="email" required class="mt-input w-full px-3 py-2 mt-1">
           </label>
-          <label class="block text-xs text-[#878A93]">
+          <label class="block text-xs text-[#757575]">
             비밀번호
             <input id="login-pw" type="password" required class="mt-input w-full px-3 py-2 mt-1">
           </label>
@@ -51,13 +51,13 @@
       <div id="stat-cards" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6"></div>
 
       <div class="mt-card">
-        <div class="p-4 border-b border-[#E1E2E4] flex gap-2">
+        <div class="p-4 border-b border-[#EEEEEE] flex gap-2">
           <input id="search-q" placeholder="🔎 토큰 · 제목 · 목적지 검색…" class="mt-input flex-1 px-3 py-2 text-sm">
           <button id="search-btn" class="mt-btn mt-btn-primary text-sm px-4">검색</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <thead class="bg-[#F7F7F8] text-left">
+            <thead class="bg-[#FAFAFA] text-left">
               <tr>
                 <th class="p-2 font-bold">토큰</th>
                 <th class="p-2 font-bold">제목</th>
@@ -68,7 +68,7 @@
                 <th class="p-2 font-bold">관리</th>
               </tr>
             </thead>
-            <tbody id="trip-rows" class="divide-y divide-[#E1E2E4]"></tbody>
+            <tbody id="trip-rows" class="divide-y divide-[#EEEEEE]"></tbody>
           </table>
         </div>
       </div>
@@ -121,7 +121,7 @@
 
     function statCard(label, value) {
       return '<div class="mt-card p-4">' +
-        '<p class="text-xs text-[#878A93] font-bold">' + label + '</p>' +
+        '<p class="text-xs text-[#757575] font-bold">' + label + '</p>' +
         '<p class="text-2xl font-black mt-1">' + value + '</p></div>';
     }
 
@@ -142,20 +142,20 @@
 
     function statusBadge(t) {
       if (t.is_sandbox) {
-        if (t.meta && t.meta.beta_applied) return '<span class="bg-[#EBF1FF] text-[#3366FF] text-xs font-bold px-2 py-0.5 rounded-full">📮 신청됨</span>';
-        return '<span class="bg-[#F7F7F8] text-[#46474C] border border-[#E1E2E4] text-xs font-bold px-2 py-0.5 rounded-full">샌드박스</span>';
+        if (t.meta && t.meta.beta_applied) return '<span class="bg-[#FFF8E1] text-[#FFC107] text-xs font-bold px-2 py-0.5 rounded-full">📮 신청됨</span>';
+        return '<span class="bg-[#FAFAFA] text-[#757575] border border-[#EEEEEE] text-xs font-bold px-2 py-0.5 rounded-full">샌드박스</span>';
       }
-      return '<span class="bg-[#3366FF] text-white text-xs font-bold px-2 py-0.5 rounded-full">' + (t.paid_at ? '결제완료' : '유료') + '</span>';
+      return '<span class="bg-[#FFC107] text-[#333333] text-xs font-bold px-2 py-0.5 rounded-full">' + (t.paid_at ? '결제완료' : '유료') + '</span>';
     }
 
     function fmtDate(d) { return d ? new Date(d).toLocaleString('ko-KR') : '-'; }
 
     function tripRow(t) {
       return '<tr data-token="' + esc(t.trip_token) + '">' +
-        '<td class="p-2"><a class="text-[#3366FF] underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
+        '<td class="p-2"><a class="text-[#FFC107] underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
         '<td class="p-2">' + esc(t.title || '-') + '</td>' +
         '<td class="p-2">' + esc(t.destination || '-') + (t.is_domestic ? ' 🇰🇷' : '') +
-          (t.meta && t.meta.beta_contact ? '<br><span class="text-xs text-[#878A93]">📮 ' + esc(t.meta.beta_contact) + '</span>' : '') + '</td>' +
+          (t.meta && t.meta.beta_contact ? '<br><span class="text-xs text-[#757575]">📮 ' + esc(t.meta.beta_contact) + '</span>' : '') + '</td>' +
         '<td class="p-2">' + statusBadge(t) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.expires_at) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.created_at) + '</td>' +
@@ -173,7 +173,7 @@
       if (!r || r.error) return;
       window.__trips = r.trips || [];
       $('trip-rows').innerHTML = (r.trips || []).map(tripRow).join('') ||
-        '<tr><td class="p-3 text-[#878A93]" colspan="7">결과 없음</td></tr>';
+        '<tr><td class="p-3 text-[#757575]" colspan="7">결과 없음</td></tr>';
     }
 
     async function loadAll() {
