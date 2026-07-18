@@ -11,6 +11,22 @@ function pinColor(p, dayColor) {
   return p.kind === 'hotel' ? HOTEL_COLOR : dayColor(p.day);
 }
 
+// 줌 13 뷰포트(대략 위도 ±0.03°, 경도 ±0.08°)에 가장 많은 장소가 들어오는 중심점.
+// 각 장소를 후보 중심으로 놓고 이웃 수를 세는 O(n²) — n은 수십 규모라 충분.
+export function densestCenter(pts) {
+  if (!pts.length) return null;
+  const LAT_HALF = 0.03, LNG_HALF = 0.08;
+  let best = null, bestCount = -1;
+  for (const a of pts) {
+    let c = 0;
+    for (const b of pts) {
+      if (Math.abs(Number(a.lat) - Number(b.lat)) <= LAT_HALF && Math.abs(Number(a.lng) - Number(b.lng)) <= LNG_HALF) c++;
+    }
+    if (c > bestCount) { bestCount = c; best = { lat: Number(a.lat), lng: Number(a.lng) }; }
+  }
+  return best;
+}
+
 function groupByDaySorted(places, day) {
   const byDay = {};
   for (const p of places) {
@@ -96,7 +112,12 @@ async function createKakaoMap(el, opts) {
       }));
       lines[lines.length - 1].setMap(map);
     }
-    if (count === 1 && last) { map.setCenter(last); map.setLevel(5); }
+    if (day === 'all') {
+      const visiblePts = data.filter(hasCoords);
+      const center = densestCenter(visiblePts);
+      // 카카오 level 7 ≈ 구글 줌 13 근사
+      if (center) { map.setCenter(new km.LatLng(center.lat, center.lng)); map.setLevel(7); }
+    } else if (count === 1 && last) { map.setCenter(last); map.setLevel(5); }
     else if (count > 1) map.setBounds(b);
   }
 
@@ -170,7 +191,11 @@ async function createGoogleMap(el, opts) {
         strokeOpacity: 0.75, strokeWeight: 2.5, map,
       }));
     }
-    if (count === 1 && last) { map.setCenter(last); map.setZoom(14); }
+    if (day === 'all') {
+      const visiblePts = data.filter(hasCoords);
+      const center = densestCenter(visiblePts);
+      if (center) { map.setCenter(center); map.setZoom(13); }
+    } else if (count === 1 && last) { map.setCenter(last); map.setZoom(14); }
     else if (count > 1) map.fitBounds(b);
   }
 
