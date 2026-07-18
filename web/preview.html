@@ -10,65 +10,65 @@
   <meta property="og:image" content="https://innertrip.pages.dev/og.png">
   <meta property="og:type" content="website">
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="theme.css">
   <script src="config.js"></script>
   <script src="ph.js"></script>
-  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
 </head>
-<body class="bg-amber-50/30">
+<body>
   <main class="max-w-3xl mx-auto p-4 sm:p-6">
-    <header class="bg-amber-500 text-white p-5 shadow-lg">
+    <header class="mt-card p-5">
       <div class="flex justify-between items-start gap-3">
         <div>
-          <p class="text-xs text-amber-100/90">InnerTrip 미리보기</p>
+          <p class="text-xs text-[#878A93]">InnerTrip 미리보기</p>
           <h1 id="h-title" class="text-2xl sm:text-3xl font-black">불러오는 중…</h1>
-          <p id="h-sub" class="mt-1 text-amber-50 text-sm"></p>
+          <p id="h-sub" class="mt-1 text-[#46474C] text-sm"></p>
         </div>
         <div class="text-right shrink-0">
-          <p id="countdown-label" class="text-xs text-amber-100/80">샘플 만료까지</p>
+          <p id="countdown-label" class="text-xs text-[#878A93]">샘플 만료까지</p>
           <p id="countdown" class="text-2xl font-black tabular-nums">--:--</p>
         </div>
       </div>
     </header>
 
-    <div id="expiry-warn" class="hidden bg-red-600 text-white text-sm font-bold text-center py-2">⏰ 5분 안에 사라져요! 저장하려면 지금 시작하세요</div>
-    <div class="bg-emerald-700 text-white p-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+    <div id="expiry-warn" class="hidden bg-red-600 text-white text-sm font-bold text-center py-2 rounded-[12px] mt-2">⏰ 5분 안에 사라져요! 저장하려면 지금 시작하세요</div>
+    <div class="bg-emerald-700 text-white rounded-[12px] p-4 flex flex-col sm:flex-row items-center justify-between gap-2 mt-2">
       <p id="cta-text" class="text-sm font-bold">베타 기간이에요 — 신청하시면 확인 후 무료로 발급해드려요.</p>
       <div class="flex gap-2 shrink-0">
-        <button id="btn-retry" class="bg-white/20 hover:bg-white/30 text-white text-sm font-bold px-4 py-2 whitespace-nowrap">↩ 다시 만들기</button>
-        <button id="btn-pay" class="bg-white text-emerald-800 font-black px-6 py-2 whitespace-nowrap">🚀 베타 이용 신청</button>
+        <button id="btn-retry" class="mt-btn bg-white/20 hover:bg-white/30 text-white text-sm px-4 py-2 whitespace-nowrap">↩ 다시 만들기</button>
+        <button id="btn-pay" class="mt-btn bg-white text-emerald-800 font-black px-6 py-2 whitespace-nowrap">🚀 베타 이용 신청</button>
       </div>
     </div>
 
     <section id="itinerary" class="mt-4 space-y-4"></section>
 
-    <section class="mt-4 bg-white p-4 shadow">
+    <section class="mt-4 mt-card p-4">
       <h2 class="font-black text-lg mb-2">🗺 지도</h2>
-      <div id="map" class="w-full border" style="height:340px"></div>
-      <p id="map-note" class="text-xs text-amber-900/50 mt-1"></p>
+      <div id="map" class="w-full border border-[#E1E2E4] rounded-[12px] overflow-hidden" style="height:340px"></div>
+      <p id="map-note" class="text-xs text-[#878A93] mt-1"></p>
     </section>
 
-    <section id="budget-sec" class="hidden mt-4 bg-white p-4 shadow">
+    <section id="budget-sec" class="hidden mt-4 mt-card p-4">
       <h2 class="font-black text-lg mb-2">💰 예산</h2>
       <div id="budget"></div>
     </section>
 
-    <section id="ck-sec" class="hidden mt-4 bg-white p-4 shadow">
-      <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트 <span class="text-xs font-normal text-amber-900/50">(결제 후 편집 가능)</span></h2>
+    <section id="ck-sec" class="hidden mt-4 mt-card p-4">
+      <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트 <span class="text-xs font-normal text-[#878A93]">(결제 후 편집 가능)</span></h2>
       <ul id="checklist" class="text-sm space-y-1"></ul>
     </section>
 
-    <p class="my-6 text-xs text-amber-900/50 text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
+    <p class="my-6 text-xs text-[#878A93] text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
   </main>
 
   <div id="apply-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white shadow p-5 w-full max-w-sm">
+    <div class="mt-card p-5 w-full max-w-sm">
       <h2 class="text-lg font-black mb-1">🚀 베타 이용 신청</h2>
-      <p class="text-xs text-amber-900/60 mb-3">확인 후 무료로 발급해드려요. 연락처는 발급 안내에만 쓰고 여행 카드 만료 시 함께 삭제돼요.</p>
-      <input id="apply-contact" placeholder="이메일 또는 전화번호" class="w-full border-2 border-amber-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-700">
+      <p class="text-xs text-[#878A93] mb-3">확인 후 무료로 발급해드려요. 연락처는 발급 안내에만 쓰고 여행 카드 만료 시 함께 삭제돼요.</p>
+      <input id="apply-contact" placeholder="이메일 또는 전화번호" class="mt-input w-full px-3 py-2">
       <p id="apply-err" class="hidden text-sm text-red-600 mt-2"></p>
-      <div class="flex mt-3">
-        <button id="apply-cancel" class="flex-1 py-2 bg-stone-100 hover:bg-stone-200 font-bold border-r border-stone-300">취소</button>
-        <button id="apply-send" class="flex-1 py-2 bg-amber-950 hover:bg-amber-900 text-white font-bold">신청하기</button>
+      <div class="flex mt-3 gap-2">
+        <button id="apply-cancel" class="mt-btn mt-btn-outline flex-1 py-2">취소</button>
+        <button id="apply-send" class="mt-btn mt-btn-primary flex-1 py-2">신청하기</button>
       </div>
     </div>
   </div>
@@ -123,11 +123,11 @@
         const color = DAY_COLORS[(Number(d) - 1) % DAY_COLORS.length] || '#d97706';
         return '<div><p class="font-black text-xl mb-2" style="color:' + color + '">DAY ' + d + '</p>' +
           items.map((p) =>
-            '<div class="bg-white shadow border-l-4 flex mb-2" style="border-color:' + color + '">' +
-            '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0" style="background:' + color + '">' + esc(p.seq ?? '·') + '</div>' +
+            '<div class="mt-card overflow-hidden border-l-4 flex mb-2" style="border-left-color:' + color + '">' +
+            '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0 rounded-l-[12px]" style="background:' + color + '">' + esc(p.seq ?? '·') + '</div>' +
             '<div class="p-3 min-w-0"><p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
-            (p.lat == null ? ' <span class="text-xs bg-amber-100 text-amber-900 px-1 font-bold">📍위치 미확인</span>' : '') + '</p>' +
-            '<p class="text-sm text-amber-900/60 mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p></div></div>'
+            (p.lat == null ? ' <span class="text-xs bg-[#FFB331]/20 text-[#171719] px-1 rounded-[8px] font-bold">📍위치 미확인</span>' : '') + '</p>' +
+            '<p class="text-sm text-[#46474C] mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p></div></div>'
           ).join('') + '</div>';
       }).join('');
 
@@ -153,7 +153,7 @@
         const m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
         el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
         if (left < 5 * 60000) {
-          el.classList.add('text-red-300');
+          el.classList.add('text-[#FF4E4E]');
           warn.classList.remove('hidden');
         }
         if (!left) { el.textContent = '만료됨'; clearInterval(iv); }
@@ -255,7 +255,7 @@
     function showBetaApplied() {
       document.getElementById('countdown-label').textContent = '신청 검토 중 보관';
       document.getElementById('countdown').textContent = '72시간';
-      document.getElementById('countdown').classList.remove('text-red-300', 'text-2xl');
+      document.getElementById('countdown').classList.remove('text-[#FF4E4E]', 'text-2xl');
       document.getElementById('countdown').classList.add('text-sm');
       document.getElementById('expiry-warn').classList.add('hidden');
       const cta = document.getElementById('cta-text');

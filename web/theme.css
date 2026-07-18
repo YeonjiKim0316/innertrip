@@ -1,0 +1,43 @@
+/* InnerTrip 디자인 토큰 — Wanted Montage 디자인 시스템 준거 (montage.wanted.co.kr)
+   정확한 사내 토큰이 비공개라 공개 브랜드 값 기반의 Montage-inspired 세트로 정의. */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
+
+:root {
+  /* Primary — 원티드 블루 */
+  --mt-primary: #3366FF;
+  --mt-primary-hover: #2B56D9;
+  --mt-primary-weak: #EBF1FF;      /* 연한 배경 */
+  /* Neutral */
+  --mt-text: #171719;               /* 본문 */
+  --mt-text-sub: #46474C;           /* 보조 */
+  --mt-text-weak: #878A93;          /* 힌트 */
+  --mt-border: #E1E2E4;
+  --mt-bg: #F7F7F8;                 /* 페이지 배경 */
+  --mt-surface: #FFFFFF;            /* 카드 */
+  /* Semantic */
+  --mt-success: #00BF40;
+  --mt-danger: #FF4E4E;
+  --mt-warning: #FFB331;
+  /* Radius */
+  --mt-r-sm: 8px;    /* chip·input */
+  --mt-r-md: 12px;   /* button·card */
+  --mt-r-lg: 16px;   /* 모달·큰 카드 */
+}
+
+html { font-family: 'Pretendard Variable', Pretendard, 'Wanted Sans', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+body { color: var(--mt-text); background: var(--mt-bg); }
+
+/* 컴포넌트 레시피 (Tailwind 유틸과 병용) */
+.mt-btn        { border-radius: var(--mt-r-md); font-weight: 600; transition: background .15s; }
+.mt-btn-primary{ background: var(--mt-primary); color: #fff; }
+.mt-btn-primary:hover { background: var(--mt-primary-hover); }
+.mt-btn-outline{ background: #fff; color: var(--mt-text); border: 1px solid var(--mt-border); }
+.mt-btn-outline:hover { background: var(--mt-bg); }
+.mt-btn-weak   { background: var(--mt-primary-weak); color: var(--mt-primary); }
+.mt-btn-weak:hover { filter: brightness(.97); }
+.mt-card       { background: var(--mt-surface); border: 1px solid var(--mt-border); border-radius: var(--mt-r-md); }
+.mt-input      { border: 1px solid var(--mt-border); border-radius: var(--mt-r-sm); background: #fff; }
+.mt-input:focus{ outline: 2px solid var(--mt-primary); outline-offset: -1px; border-color: var(--mt-primary); }
+.mt-chip       { border-radius: 999px; font-weight: 600; }
+.mt-chip-on    { background: var(--mt-primary); color: #fff; }
+.mt-chip-off   { background: #fff; color: var(--mt-text-sub); border: 1px solid var(--mt-border); }

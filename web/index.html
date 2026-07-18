@@ -10,60 +10,58 @@
   <meta property="og:image" content="https://innertrip.pages.dev/og.png">
   <meta property="og:type" content="website">
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="theme.css">
   <script src="config.js"></script>
   <script src="ph.js"></script>
-  <style>
-    body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}
-  </style>
 </head>
-<body class="bg-amber-50/30">
+<body>
   <main class="max-w-2xl mx-auto p-4 sm:p-8">
-    <header class="bg-amber-500 text-white p-6 shadow-lg text-center">
+    <header class="mt-card p-6 text-center">
       <h1 class="text-3xl font-black">InnerTrip</h1>
-      <p class="mt-2 text-amber-50">AI와 대화로 만드는 우리끼리 여행 카드 · 990원</p>
-      <p class="mt-1 text-xs text-amber-100/80">동행자는 회원가입 없이 비밀번호만으로 함께 봐요</p>
+      <p class="mt-2 text-[#46474C]">AI와 대화로 만드는 우리끼리 여행 카드 · 990원</p>
+      <p class="mt-1 text-xs text-[#878A93]">동행자는 회원가입 없이 비밀번호만으로 함께 봐요</p>
     </header>
 
-    <div id="entry" class="mt-6 grid grid-cols-1 sm:grid-cols-2">
-      <button id="btn-ai" class="bg-amber-950 hover:bg-amber-900 text-white font-bold text-lg px-6 py-5 border-r border-amber-800">💬 AI로 일정 만들기</button>
-      <button id="btn-md" class="bg-amber-700 hover:bg-amber-600 text-white font-bold text-lg px-6 py-5">📋 일정표 가져오기</button>
+    <div id="entry" class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <button id="btn-ai" class="mt-btn mt-btn-primary text-lg px-6 py-5">💬 AI로 일정 만들기</button>
+      <button id="btn-md" class="mt-btn mt-btn-outline text-lg px-6 py-5">📋 일정표 가져오기</button>
     </div>
-    <a href="/preview.html?t=demo0000" class="block mt-2 text-center text-sm underline text-amber-900/60">👀 완성 예시 구경하기</a>
+    <a href="/preview.html?t=demo0000" class="block mt-2 text-center text-sm underline text-[#878A93]">👀 완성 예시 구경하기</a>
 
     <!-- AI 챗 패널 -->
-    <section id="chat-panel" class="hidden mt-4 bg-white shadow flex flex-col" style="height:32rem">
+    <section id="chat-panel" class="hidden mt-4 mt-card overflow-hidden flex flex-col" style="height:32rem">
       <div id="chat-msgs" class="flex-1 overflow-y-auto p-4 space-y-3 text-[15px]">
-        <div class="bg-amber-50 px-3 py-2 inline-block">어디로 떠나세요? 예: "7/20-22 양양 커플 여행 일정 추천"</div>
+        <div class="inline-block bg-white border border-[#E1E2E4] rounded-2xl px-3 py-2">어디로 떠나세요? 예: "7/20-22 양양 커플 여행 일정 추천"</div>
       </div>
-      <div id="chat-preview-bar" class="hidden border-t bg-emerald-50 p-3 flex items-center justify-between gap-2">
+      <div id="chat-preview-bar" class="hidden border-t border-[#E1E2E4] bg-emerald-50 p-3 flex items-center justify-between gap-2">
         <div>
           <span class="text-sm font-bold text-emerald-800">✅ 일정이 준비됐어요!</span>
           <p id="verify-note" class="text-xs text-emerald-700/80"></p>
         </div>
-        <button id="btn-preview" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-4 py-2 whitespace-nowrap">미리보기 만들기 →</button>
+        <button id="btn-preview" class="mt-btn mt-btn-primary px-4 py-2 whitespace-nowrap">미리보기 만들기 →</button>
       </div>
-      <div class="border-t p-2 flex">
-        <input id="chat-input" class="flex-1 min-w-0 border-2 border-amber-200 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-700" placeholder="메시지 입력…">
-        <button id="chat-send" class="bg-amber-950 hover:bg-amber-900 text-white font-bold px-5 py-2">전송</button>
+      <div class="border-t border-[#E1E2E4] p-2 flex gap-2">
+        <input id="chat-input" class="mt-input flex-1 min-w-0 px-3 py-2" placeholder="메시지 입력…">
+        <button id="chat-send" class="mt-btn mt-btn-primary px-5 py-2">전송</button>
       </div>
     </section>
 
     <!-- md 패널 -->
-    <section id="md-panel" class="hidden mt-4 bg-white shadow p-4">
+    <section id="md-panel" class="hidden mt-4 mt-card p-4">
       <p class="text-sm mb-2 font-bold">표준 trip-md를 붙여넣으세요 (가이드·기존 일정용)</p>
-      <textarea id="md-input" rows="12" class="w-full border-2 border-amber-200 p-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-700" placeholder="---&#10;title: 여행 제목&#10;destination: 목적지&#10;start: 2026-07-20&#10;end: 2026-07-22&#10;---&#10;&#10;## 일정·장소&#10;| Day | 순서 | 장소 | 종류 | 시간 | 위도 | 경도 | 메모 |"></textarea>
-      <button id="md-submit" class="mt-2 w-full bg-amber-950 hover:bg-amber-900 text-white font-bold py-3">미리보기 만들기 →</button>
+      <textarea id="md-input" rows="12" class="mt-input w-full p-3 text-sm font-mono" placeholder="---&#10;title: 여행 제목&#10;destination: 목적지&#10;start: 2026-07-20&#10;end: 2026-07-22&#10;---&#10;&#10;## 일정·장소&#10;| Day | 순서 | 장소 | 종류 | 시간 | 위도 | 경도 | 메모 |"></textarea>
+      <button id="md-submit" class="mt-btn mt-btn-primary mt-2 w-full py-3">미리보기 만들기 →</button>
       <p id="md-error" class="hidden mt-2 text-sm text-red-600"></p>
     </section>
 
-    <p class="mt-6 text-xs text-amber-900/50 text-center">
+    <p class="mt-6 text-xs text-[#878A93] text-center">
       ⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.<br>
       샘플은 30분 뒤 자동 삭제됩니다. 990원 결제 시 여행 종료 후 30일까지 보관됩니다.
     </p>
     <p class="mt-2 text-xs text-center space-x-2">
-      <a class="underline text-amber-900/60" href="/b2b.html">가이드·여행사용</a>
-      <a class="underline text-amber-900/60" href="/terms.html">이용약관</a>
-      <a class="underline text-amber-900/60" href="/privacy.html">개인정보처리방침</a>
+      <a class="underline text-[#878A93]" href="/b2b.html">가이드·여행사용</a>
+      <a class="underline text-[#878A93]" href="/terms.html">이용약관</a>
+      <a class="underline text-[#878A93]" href="/privacy.html">개인정보처리방침</a>
     </p>
   </main>
 
@@ -80,8 +78,8 @@
       div.className = who === 'user' ? 'text-right' : '';
       const b = document.createElement('div');
       b.className = who === 'user'
-        ? 'inline-block bg-amber-950 text-white px-3 py-2 max-w-[85%] text-left whitespace-pre-wrap'
-        : 'inline-block bg-amber-50 px-3 py-2 max-w-[85%] whitespace-pre-wrap';
+        ? 'inline-block bg-[#3366FF] text-white rounded-2xl px-3 py-2 max-w-[85%] text-left whitespace-pre-wrap'
+        : 'inline-block bg-white border border-[#E1E2E4] rounded-2xl px-3 py-2 max-w-[85%] whitespace-pre-wrap';
       b.textContent = text;
       div.appendChild(b);
       $('chat-msgs').appendChild(div);
@@ -146,14 +144,14 @@
       (data.places || []).forEach((p) => { const d = p.day || '?'; (byDay[d] = byDay[d] || []).push(p); });
       const wrap = document.createElement('div');
       const inner = document.createElement('div');
-      inner.className = 'bg-white border border-amber-200 shadow-sm px-3 py-2 max-w-[95%] text-sm';
+      inner.className = 'bg-white border border-[#E1E2E4] rounded-2xl shadow-sm px-3 py-2 max-w-[95%] text-sm';
       inner.innerHTML = '<p class="font-black mb-1">📋 ' + esc(data.trip.title || '일정표') + '</p>' +
         Object.entries(byDay).map(([d, items]) =>
-          '<p class="font-bold text-amber-700 mt-2">Day ' + esc(d) + '</p>' +
+          '<p class="font-bold text-[#3366FF] mt-2">Day ' + esc(d) + '</p>' +
           '<table class="w-full">' + items.map((p) =>
-            '<tr class="border-b border-amber-50"><td class="pr-1 text-amber-900/50 whitespace-nowrap align-top">' + esc(p.seq || '') + '</td>' +
+            '<tr class="border-b border-[#E1E2E4]"><td class="pr-1 text-[#878A93] whitespace-nowrap align-top">' + esc(p.seq || '') + '</td>' +
             '<td class="pr-1 whitespace-nowrap align-top">' + esc(p.time || '') + '</td>' +
-            '<td>' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) + (p.memo ? ' <span class="text-xs text-amber-900/50">' + esc(p.memo) + '</span>' : '') + '</td></tr>'
+            '<td>' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) + (p.memo ? ' <span class="text-xs text-[#878A93]">' + esc(p.memo) + '</span>' : '') + '</td></tr>'
           ).join('') + '</table>'
         ).join('');
       wrap.appendChild(inner);
