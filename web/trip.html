@@ -31,6 +31,10 @@
           <p id="online" class="mt-2 text-xs text-amber-100/80"></p>
         </div>
       </div>
+      <div id="hdr-widgets" class="mt-3 pt-3 border-t border-white/20 flex flex-col sm:flex-row gap-2 text-sm">
+        <div id="hdr-wx" class="flex-1 flex gap-1 items-center overflow-x-auto"><span class="text-white/70 text-xs shrink-0">🌦</span></div>
+        <div id="hdr-fx" class="flex gap-2 items-center text-xs"></div>
+      </div>
     </header>
 
     <nav id="tabs" class="flex text-xs sm:text-sm font-bold text-center">
@@ -51,6 +55,7 @@
           <button onclick="openEdit('places',{})" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-1.5 whitespace-nowrap">➕ 직접</button>
         </div>
       </div>
+      <p id="geo-note" class="text-xs text-amber-900/50 mb-1"></p>
       <ul id="place-results" class="hidden bg-white border border-amber-200 shadow text-sm mb-2 divide-y divide-amber-100"></ul>
       <div id="itinerary" class="space-y-4"></div>
       <div class="mt-4 bg-white p-4 shadow">
@@ -68,9 +73,10 @@
     <!-- 환율 -->
     <section data-sec="fx" class="sec hidden mt-4 bg-white p-4 shadow">
       <h2 class="font-black text-lg mb-1">💱 환율 계산기 <span id="fx-ccy-label" class="text-sm font-normal text-amber-900/60"></span></h2>
+      <div id="fx-ccys" class="flex gap-1 mb-2"></div>
       <div class="grid grid-cols-2 gap-2 items-center mt-3">
         <div>
-          <input id="fx-local" type="number" value="100" class="w-full border-2 border-amber-200 px-3 py-2 text-lg text-right focus:outline-none focus:ring-2 focus:ring-amber-700">
+          <input id="fx-local" type="number" value="30" class="w-full border-2 border-amber-200 px-3 py-2 text-lg text-right focus:outline-none focus:ring-2 focus:ring-amber-700">
           <p id="fx-local-ccy" class="text-xs text-amber-900/60 text-right mt-1">현지 통화</p>
         </div>
         <div>
@@ -205,13 +211,19 @@
     }
 
     // ── 일정 카드 (CRUD 버튼 포함)
+    // 서버 isNonGeocodable(functions/lib/geocode.ts)과 동일 규칙의 클라이언트 복제본 — 좌표가 애초에 없는 게 정상인 항목은 배지 생략
+    const NON_GEO = /->|→|현지\s*식당|현지식|자유\s*시간|자유일정|시내\s*관광|기내|선택\s*관광/;
+    function isNonGeo(p) {
+      return NON_GEO.test(p.name) || (p.kind === 'transport' && /이동|출발|도착/.test(p.name));
+    }
     function placeCard(p) {
       const m = dayMeta(p.day);
+      const showBadge = !placeHasCoords(p) && !isNonGeo(p);
       return '<div class="bg-white shadow border-l-4 flex mb-2" style="border-color:' + m.color + '">' +
         '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0" style="background:' + m.color + '">' + esc(p.seq ?? '·') + '</div>' +
         '<div class="flex-1 p-3 min-w-0">' +
           '<p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
-          (placeHasCoords(p) ? '' : ' <button class="fix-loc text-xs bg-amber-100 hover:bg-amber-200 px-1 font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>') + '</p>' +
+          (showBadge ? ' <button class="fix-loc text-xs bg-amber-100 hover:bg-amber-200 px-1 font-bold" data-id="' + p.id + '" data-name="' + esc(p.name) + '">📍위치 미확인 · 찾기</button>' : '') + '</p>' +
           '<p class="text-sm text-amber-900/60 mt-0.5">' + esc(p.time || '') + (p.memo ? ' · ' + esc(p.memo) : '') + '</p>' +
           '<div class="flex mt-2 text-sm font-bold">' +
             '<a href="' + placeMapUrl(p, TRIP.is_domestic, TRIP.destination) + '" target="_blank" rel="noopener" class="flex-1 text-center bg-sky-100 hover:bg-sky-200 text-sky-900 py-1.5 border-r border-sky-200">📍 지도</a>' +
@@ -247,6 +259,11 @@
       renderDayFilter();
       if (window._mapFit) window._mapFit(d);
       loadWx();
+      // Day 필터 선택 시 그날 저녁 숙소 국가의 통화로 자동 전환
+      if (!TRIP.is_domestic && ccyList.length) {
+        const t = d !== 'all' && dayCcy.get(Number(d));
+        if (t) selectCcy(t);
+      }
     }
     $('day-filter').onclick = (e) => { const b = e.target.closest('.daybtn'); if (b) applyDayFilter(b.dataset.day); };
 
@@ -435,16 +452,26 @@
       if (tripMap) { tripMap.setData(PLACES); tripMap.fit(curDay); }
     }
 
-    // ── 날씨 (Open-Meteo: 시간대별 3일 + 일별 7일, Day별 숙소 좌표)
+    // ── 날씨 (Open-Meteo: 시간대별 3일 + 일별 7일, 그날 "저녁 숙소" 좌표 기준)
     function wxEmoji(c) { return c === 0 ? '☀️' : c <= 3 ? '🌤' : c <= 48 ? '🌫' : c <= 67 ? '🌧' : c <= 77 ? '❄️' : c <= 82 ? '🌦' : '⛈'; }
+    // 그날의 "저녁 숙소" = 마지막 hotel 항목 (없으면 좌표 있는 마지막 항목)
+    function eveningTarget(items) {
+      const hotels = items.filter((p) => p.kind === 'hotel' && placeHasCoords(p));
+      return hotels[hotels.length - 1] || [...items].reverse().find(placeHasCoords);
+    }
     async function loadWx() {
       let target;
       if (curDay !== 'all') {
         const dp = PLACES.filter((p) => String(p.day) === String(curDay));
-        target = dp.find((p) => p.kind === 'hotel' && placeHasCoords(p)) || dp.find(placeHasCoords);
+        target = eveningTarget(dp);
       }
-      target = target || PLACES.find((p) => p.kind === 'hotel' && placeHasCoords(p)) || PLACES.find(placeHasCoords);
-      if (!target) { $('wx-note').textContent = '좌표가 있는 장소가 없어요'; return; }
+      if (!target) {
+        // 전체('all')일 때는 Day 1(첫날 저녁 숙소) 기준
+        const groups = groupByDay(PLACES).filter((g) => g.day != null);
+        target = groups.length && eveningTarget(groups[0].items);
+        target = target || PLACES.find((p) => p.kind === 'hotel' && placeHasCoords(p)) || PLACES.find(placeHasCoords);
+      }
+      if (!target) { $('wx-note').textContent = '좌표가 있는 장소가 없어요'; renderHdrWx(null); return; }
       try {
         const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + target.lat + '&longitude=' + target.lng +
           '&hourly=temperature_2m,precipitation_probability,weathercode&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=7';
@@ -468,35 +495,109 @@
           '<div class="text-lg">' + wxEmoji(d.daily.weathercode[i]) + '</div>' +
           '<div class="font-bold">' + Math.round(d.daily.temperature_2m_min[i]) + '/' + Math.round(d.daily.temperature_2m_max[i]) + '°</div></div>').join('');
         $('wx-note').textContent = '';
-      } catch { $('wx-note').textContent = '날씨를 불러오지 못했어요'; }
+        renderHdrWx(d.daily, target.name);
+      } catch { $('wx-note').textContent = '날씨를 불러오지 못했어요'; renderHdrWx(null); }
     }
 
-    // ── 환율 (해외만: 목적지 통화 자동 감지 + 양방향 계산기)
+    // ── 헤더 날씨 요약(오늘부터 3일) — loadWx가 받은 daily 데이터 재사용 (별도 fetch 없음)
+    function renderHdrWx(daily, targetName) {
+      const wx = $('hdr-wx');
+      if (!daily) { wx.innerHTML = '<span class="text-white/70 text-xs shrink-0">🌦</span><span id="hdr-wx-label" class="text-white/60 text-xs"></span>'; return; }
+      const n = Math.min(3, daily.time.length);
+      let html = '<span class="text-white/70 text-xs shrink-0">🌦</span>';
+      for (let i = 0; i < n; i++) {
+        const [mm, dd] = daily.time[i].slice(5).split('-');
+        html += '<span class="bg-white/15 px-2 py-1 whitespace-nowrap">' + Number(mm) + '/' + Number(dd) + ' ' + wxEmoji(daily.weathercode[i]) +
+          ' ' + Math.round(daily.temperature_2m_min[i]) + '/' + Math.round(daily.temperature_2m_max[i]) + '°</span>';
+      }
+      html += '<span id="hdr-wx-label" class="text-white/60 text-xs">· ' + esc(targetName || '') + ' 기준</span>';
+      wx.innerHTML = html;
+    }
+
+    // ── 환율 (해외만: day별 "저녁 숙소" 국가들의 통화 다중 지원 + 양방향 계산기)
     const COUNTRY_CCY = { JP:'JPY', CN:'CNY', TH:'THB', VN:'VND', PH:'PHP', ID:'IDR', MY:'MYR', SG:'SGD', HK:'HKD', TW:'TWD', US:'USD', GB:'GBP', CA:'CAD', AU:'AUD', NZ:'NZD', IN:'INR', AE:'AED', TR:'TRY', FR:'EUR', DE:'EUR', IT:'EUR', ES:'EUR', NL:'EUR', AT:'EUR', PT:'EUR', GR:'EUR', CH:'CHF', SE:'SEK', NO:'NOK', DK:'DKK', PL:'PLN', CZ:'CZK', HU:'HUF' };
-    let fxRate = null;
-    async function loadFx() {
-      const pt = PLACES.find(placeHasCoords);
-      if (!pt) { $('fx-note').textContent = '좌표가 있는 장소가 없어요'; return; }
+    let fxRate = null, activeCcy = null, ccyList = [];
+    const dayCcy = new Map();       // day(Number) -> ccy 코드
+    const geoCache = new Map();     // "lat,lng"(소수 2자리) -> {countryCode, countryName}
+    const fxRateCache = new Map();  // ccy -> KRW 환율
+
+    function coordKey(lat, lng) { return Number(lat).toFixed(2) + ',' + Number(lng).toFixed(2); }
+    async function reverseGeo(lat, lng) {
+      const key = coordKey(lat, lng);
+      if (geoCache.has(key)) return geoCache.get(key);
       try {
-        const g = await (await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + pt.lat + '&longitude=' + pt.lng + '&localityLanguage=ko')).json();
-        const ccy = COUNTRY_CCY[(g.countryCode || '').toUpperCase()];
-        if (!ccy) { $('fx-note').textContent = '통화 정보를 찾지 못했어요 (' + (g.countryName || '?') + ')'; return; }
-        let rate = null;
+        const g = await (await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=ko')).json();
+        const info = { countryCode: (g.countryCode || '').toUpperCase(), countryName: g.countryName || '' };
+        geoCache.set(key, info);
+        return info;
+      } catch { return null; }
+    }
+    async function getRate(ccy) {
+      if (fxRateCache.has(ccy)) return fxRateCache.get(ccy);
+      let rate = null;
+      try {
+        const f = await (await fetch('https://api.frankfurter.app/latest?from=' + ccy + '&to=KRW')).json();
+        rate = f?.rates?.KRW;
+      } catch {}
+      if (!rate) {
         try {
-          const f = await (await fetch('https://api.frankfurter.app/latest?from=' + ccy + '&to=KRW')).json();
-          rate = f?.rates?.KRW;
-        } catch {}
-        if (!rate) {
           const f2 = await (await fetch('https://open.er-api.com/v6/latest/' + ccy)).json();
           rate = f2?.rates?.KRW;
-        }
-        if (!rate) { $('fx-note').textContent = '환율을 불러오지 못했어요'; return; }
-        fxRate = rate;
-        $('fx-ccy-label').textContent = '(' + (g.countryName || '') + ' · ' + ccy + ')';
-        $('fx-local-ccy').textContent = '현지 통화 (' + ccy + ')';
-        $('fx-rate').textContent = '1 ' + ccy + ' ≈ ' + rate.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '원';
-        calcFx('local');
-      } catch { $('fx-note').textContent = '환율을 불러오지 못했어요'; }
+        } catch {}
+      }
+      if (rate) fxRateCache.set(ccy, rate);
+      return rate;
+    }
+    // day별 저녁 숙소 좌표 → 국가 → 통화. 유니크 좌표만 reverse-geocode (geoCache가 중복 호출 방지)
+    async function computeCurrencies() {
+      dayCcy.clear();
+      const ccySet = new Set();
+      const groups = groupByDay(PLACES).filter((g) => g.day != null);
+      for (const g of groups) {
+        const t = eveningTarget(g.items);
+        if (!t) continue;
+        const info = await reverseGeo(t.lat, t.lng);
+        const ccy = info && COUNTRY_CCY[info.countryCode];
+        if (ccy) { dayCcy.set(g.day, ccy); ccySet.add(ccy); }
+      }
+      return [...ccySet];
+    }
+    function renderFxCcys() {
+      $('fx-ccys').innerHTML = ccyList.map((c) =>
+        '<button type="button" class="fx-ccy-btn px-2 py-1 text-xs font-bold border border-amber-200' +
+        (c === activeCcy ? ' bg-amber-950 text-white' : ' bg-white') + '" data-ccy="' + c + '">' + c + '</button>'
+      ).join('');
+    }
+    $('fx-ccys').onclick = (e) => { const b = e.target.closest('.fx-ccy-btn'); if (b) selectCcy(b.dataset.ccy); };
+    async function selectCcy(ccy) {
+      activeCcy = ccy;
+      renderFxCcys();
+      const rate = await getRate(ccy);
+      if (!rate) { $('fx-note').textContent = '환율을 불러오지 못했어요'; return; }
+      fxRate = rate;
+      $('fx-ccy-label').textContent = '(' + ccy + ')';
+      $('fx-local-ccy').textContent = '현지 통화 (' + ccy + ')';
+      $('fx-rate').textContent = '1 ' + ccy + ' ≈ ' + rate.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '원';
+      $('fx-note').textContent = '';
+      calcFx('local');
+      renderHdrFx(ccy, rate);
+    }
+    async function loadFx() {
+      const found = await computeCurrencies();
+      if (found.length) {
+        ccyList = found;
+      } else {
+        // day별 숙소로 통화를 찾지 못한 경우 — 좌표 있는 첫 장소 기준 폴백
+        const pt = PLACES.find(placeHasCoords);
+        if (!pt) { $('fx-note').textContent = '좌표가 있는 장소가 없어요'; return; }
+        const info = await reverseGeo(pt.lat, pt.lng);
+        const ccy = info && COUNTRY_CCY[info.countryCode];
+        if (!ccy) { $('fx-note').textContent = '통화 정보를 찾지 못했어요 (' + (info?.countryName || '?') + ')'; return; }
+        ccyList = [ccy];
+      }
+      renderFxCcys();
+      const dayTarget = curDay !== 'all' && dayCcy.get(Number(curDay));
+      await selectCcy(dayTarget || ccyList[0]);
     }
     function calcFx(from) {
       if (!fxRate) return;
@@ -505,6 +606,13 @@
     }
     $('fx-local').addEventListener('input', () => calcFx('local'));
     $('fx-krw').addEventListener('input', () => calcFx('krw'));
+
+    // ── 헤더 환율 요약 (해외만, 활성 통화와 동기)
+    function renderHdrFx(ccy, rate) {
+      const el = $('hdr-fx');
+      if (TRIP.is_domestic || !ccy || !rate) { el.innerHTML = ''; return; }
+      el.innerHTML = '<span class="bg-black/10 px-2 py-1">1 ' + ccy + ' ≈ ' + Math.round(rate).toLocaleString('en-US') + '원</span>';
+    }
 
     // ── AI 가이드
     $('qa-toggle').onclick = () => { $('qa').classList.toggle('hidden'); $('qa-input').focus(); };
@@ -552,8 +660,25 @@
     };
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
+    // ── 위치 미확인 전량 해소: geocode-more를 remaining이 0이 될 때까지 반복 호출
+    function setGeoNote(msg) { const el = $('geo-note'); if (el) el.textContent = msg; }
+    async function resolveAllCoords() {
+      let guard = 12; // 최대 120곳 (10곳 × 12회)
+      while (guard-- > 0) {
+        const r = await fetch('/api/geocode-more', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+        if (!r.ok) break;
+        const d = await r.json();
+        if (d.resolved > 0 || d.domesticCorrected) { lastJson = ''; await load(); }
+        if (d.domesticCorrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
+        if (!d.remaining) break;
+        setGeoNote('📍 위치 확인 중… 남은 ' + d.remaining + '곳');
+      }
+      setGeoNote('');
+    }
+
     await load(true);
     initMap();
+    resolveAllCoords();
   </script>
 </body>
 </html>

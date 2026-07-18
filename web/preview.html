@@ -67,6 +67,7 @@
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const token = new URLSearchParams(location.search).get('t');
     const isDemo = token === 'demo0000';
+    let tripMap = null;
 
     async function boot() {
       if (!token) { document.getElementById('h-title').textContent = '토큰이 없습니다'; return; }
@@ -89,7 +90,8 @@
       } else {
         startCountdown(trip.expires_at);
       }
-      initMap(trip, places);
+      await initMap(trip, places);
+      resolveAllCoords();
     }
 
     function render(trip, places, budget, checklist) {
@@ -149,15 +151,41 @@
       const note = document.getElementById('map-note');
       const pts = places.filter((p) => p.lat != null);
       if (!pts.length) { note.textContent = '좌표가 확인된 장소가 없습니다'; return; }
-      const m = await createTripMap(document.getElementById('map'), {
-        domestic: !!trip.is_domestic,
-        kakaoJsKey: window.ENV?.KAKAO_JS_KEY,
-        googleKey: window.ENV?.MAPS_KEY,
-        dayColor: (day) => DAY_COLORS[((Number(day) || 1) - 1) % DAY_COLORS.length] || '#d97706',
-      });
-      if (!m) { note.textContent = '지도 키 미설정 (config.js)'; return; }
-      m.setData(pts);
-      m.fit('all');
+      if (!tripMap) {
+        tripMap = await createTripMap(document.getElementById('map'), {
+          domestic: !!trip.is_domestic,
+          kakaoJsKey: window.ENV?.KAKAO_JS_KEY,
+          googleKey: window.ENV?.MAPS_KEY,
+          dayColor: (day) => DAY_COLORS[((Number(day) || 1) - 1) % DAY_COLORS.length] || '#d97706',
+        });
+      }
+      if (!tripMap) { note.textContent = '지도 키 미설정 (config.js)'; return; }
+      note.textContent = '';
+      tripMap.setData(pts);
+      tripMap.fit('all');
+    }
+
+    // ── 위치 미확인 전량 해소: geocode-more를 remaining이 0이 될 때까지 반복 호출
+    async function resolveAllCoords() {
+      const note = document.getElementById('map-note');
+      let guard = 12; // 최대 120곳 (10곳 × 12회)
+      while (guard-- > 0) {
+        const r = await fetch('/api/geocode-more', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+        if (!r.ok) break;
+        const d = await r.json();
+        if (d.domesticCorrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
+        if (d.resolved > 0) {
+          const rr = await fetch('/api/trip/' + token);
+          if (rr.ok) {
+            const { trip: t2, places, budget, checklist } = await rr.json();
+            render(t2, places, budget, checklist);
+            await initMap(t2, places);
+          }
+        }
+        if (!d.remaining) break;
+        note.textContent = '📍 위치 확인 중… 남은 ' + d.remaining + '곳';
+      }
+      note.textContent = '';
     }
 
     document.getElementById('btn-pay').onclick = async (e) => {
