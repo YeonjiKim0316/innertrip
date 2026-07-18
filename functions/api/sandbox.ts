@@ -2,7 +2,7 @@ import { Env, admin, json } from '../lib/supa';
 // @ts-ignore - 기존 ESM 파서 (타입 없음)
 import { parseTripMd, validateTripMd } from '../lib/trip-md-parser.mjs';
 import { isDomestic } from '../lib/gemini';
-import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic, naverKeysFrom } from '../lib/geocode';
+import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic } from '../lib/geocode';
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
@@ -49,10 +49,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (needGeo.length) {
     // Cloudflare Workers 무료 플랜 subrequest 50개 제한 대비 — 지오코딩 fetch 예산 상한
     const budget: GeoBudget = { left: 20 };
-    const naver = naverKeysFrom(env);
-    const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY, budget, db, undefined, naver);
+    const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY, budget, db);
     for (const p of needGeo) {
-      const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget, db, undefined, naver);
+      const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget, db);
       if (g) { p.lat = g.lat; p.lng = g.lng; }
       else warnings.push(`좌표 미확인: ${p.name}`);
     }

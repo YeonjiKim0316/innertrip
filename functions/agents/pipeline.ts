@@ -8,7 +8,6 @@ import { runChecker } from './checker';
 import { runOptimizer } from './optimizer';
 import { detectIntents } from '../lib/intent';
 import { isDomestic } from '../lib/gemini';
-import { NaverKeys } from '../lib/geocode';
 // @ts-ignore - 기존 ESM 파서 (타입 없음)
 import { parseFrontmatter } from '../lib/trip-md-parser.mjs';
 
@@ -24,7 +23,6 @@ export async function runPipeline(
   kakaoKey: string,
   messages: { role: string; content: string }[],
   db?: any,
-  naver?: NaverKeys,
 ): Promise<PipelineResult> {
   const agents = ['planner'];
   const t0 = Date.now();
@@ -41,7 +39,7 @@ export async function runPipeline(
   let md = tripMd;
   let report: VerifyReport | null = null;
   try {
-    const v = await runVerifier(md, destination, domestic, kakaoKey, geminiKey, db, naver);
+    const v = await runVerifier(md, destination, domestic, kakaoKey, geminiKey, db);
     md = v.md;
     report = v.report;
     agents.push('verifier');

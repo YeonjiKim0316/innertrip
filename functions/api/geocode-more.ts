@@ -2,7 +2,7 @@
 // 나눠 처리하는 페이지네이션 엔드포인트. 클라이언트가 page를 늘려가며 pages만큼 반복 호출한다.
 import { Env, admin, json, getLiveTrip } from '../lib/supa';
 import { verifySession, getCookie, sessionCookieName } from '../lib/session';
-import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic, naverKeysFrom } from '../lib/geocode';
+import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic } from '../lib/geocode';
 import { callGemini, isDomestic } from '../lib/gemini';
 import { broadcastChange } from '../lib/realtime';
 
@@ -59,12 +59,11 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
 
   // Cloudflare Workers 무료 플랜 subrequest 50개 제한 대비 — 한 번에 최대 30 fetch만 소비
   const budget: GeoBudget = { left: 30 };
-  const naver = naverKeysFrom(env);
-  const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY, budget, db, undefined, naver);
+  const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY, budget, db);
 
   let resolved = 0;
   for (const p of batch) {
-    const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget, db, undefined, naver);
+    const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget, db);
     if (!g) continue;
     const payload: any = { lat: g.lat, lng: g.lng };
     // 좌표가 채워졌으니 카드에 남아있던 '위치 미확인' 메모 문구를 정리한다 — 이미 가진 행 데이터라 추가 조회 없음.
@@ -123,7 +122,7 @@ async function handleTranslate(
   for (const p of targets) {
     const newName = byOld.get(p.name);
     if (!newName) continue;
-    const g = await geocodeOne(newName, dest, domestic, env.KAKAO_REST_KEY, null, budget, db, undefined, naverKeysFrom(env));
+    const g = await geocodeOne(newName, dest, domestic, env.KAKAO_REST_KEY, null, budget, db);
     if (!g) continue;
     const payload: any = { lat: g.lat, lng: g.lng };
     if (p.memo) payload.memo = String(p.memo).replace(/\s*·?\s*위치 미확인/g, '').trim();

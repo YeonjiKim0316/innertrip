@@ -5,7 +5,7 @@
 // 하지 말 것: 못 찾은 장소를 조용히 삭제하지 않는다 (사용자에게 표시)
 import { callGemini } from '../lib/gemini';
 import {
-  geocodeOne, geocodeArea, Coord, GeoBudget, NaverKeys, isNonGeocodable,
+  geocodeOne, geocodeArea, Coord, GeoBudget, isNonGeocodable,
   cachePreload, cacheFlush, cacheKey, cleanPlaceName,
 } from '../lib/geocode';
 
@@ -78,7 +78,6 @@ export async function runVerifier(
   kakaoKey: string,
   geminiKey: string,
   db?: any,
-  naver?: NaverKeys,
 ): Promise<{ md: string; report: VerifyReport }> {
   const report: VerifyReport = { total: 0, alreadyHad: 0, geocoded: 0, replaced: 0, unresolved: [], llmCalls: 0, budgetExhausted: false };
   const t = parsePlacesTable(md);
@@ -110,7 +109,7 @@ export async function runVerifier(
   const cache = await cachePreload(db, [...nameKeys]);
 
   // 목적지 중심을 먼저 잡는다 — 각 장소를 이 반경에서 찾으면 적중률이 크게 오른다
-  const center: Coord | null = await geocodeArea(destination, domestic, kakaoKey, budget, db, cache, naver);
+  const center: Coord | null = await geocodeArea(destination, domestic, kakaoKey, budget, db, cache);
 
   // 이름 메모이제이션: 같은 정제 이름이 여러 행에 반복되는 경우(예: "하조대 원 모텔" ×5)
   // 첫 결과를 재사용해 fetch를 1회로 줄인다.
@@ -130,7 +129,7 @@ export async function runVerifier(
       g = nameCoord.get(memoKey)!;
     } else {
       if (budget.left <= 0 || (budget.deadline && Date.now() > budget.deadline)) { report.budgetExhausted = true; break; }
-      g = await geocodeOne(name, destination, domestic, kakaoKey, center, budget, db, cache, naver);
+      g = await geocodeOne(name, destination, domestic, kakaoKey, center, budget, db, cache);
       nameCoord.set(memoKey, g);
     }
     if (g) {
@@ -170,7 +169,7 @@ export async function runVerifier(
         const hit = pairs.find((p) => p.old === orig);
         if (!hit) continue;
         const query = hit.searchName || hit.new || orig;
-        const g = await geocodeOne(query, destination, domestic, kakaoKey, center, budget, db, cache, naver);
+        const g = await geocodeOne(query, destination, domestic, kakaoKey, center, budget, db, cache);
         if (g) {
           resolved.set(orig, { g, renamed: !!(hit.new && hit.new !== orig), newName: hit.new });
         }
