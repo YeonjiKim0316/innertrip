@@ -660,20 +660,37 @@
     };
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-    // ── 위치 미확인 전량 해소: geocode-more를 remaining이 0이 될 때까지 반복 호출
+    // ── 위치 미확인 전량 해소: geocode-more를 페이지 단위로 순회하고, 그래도 남으면 번역 재시도 1회
     function setGeoNote(msg) { const el = $('geo-note'); if (el) el.textContent = msg; }
     async function resolveAllCoords() {
-      let guard = 12; // 최대 120곳 (10곳 × 12회)
-      while (guard-- > 0) {
-        const r = await fetch('/api/geocode-more', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
-        if (!r.ok) break;
-        const d = await r.json();
-        if (d.resolved > 0 || d.domesticCorrected) { lastJson = ''; await load(); }
-        if (d.domesticCorrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
-        if (!d.remaining) break;
-        setGeoNote('📍 위치 확인 중… 남은 ' + d.remaining + '곳');
+      const call = (b) => fetch('/api/geocode-more', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...b }) }).then((r) => r.ok ? r.json() : null);
+      let corrected = false, totalResolved = 0;
+
+      // 1) 페이지 스윕 — 앞 10곳이 실패해도 뒤 후보들이 다음 페이지에서 반드시 시도된다
+      const first = await call({ page: 0 });
+      if (!first) { setGeoNote(''); return; }
+      const pages = Math.min(first.pages || 1, 10);
+      if (first.domesticCorrected) corrected = true;
+      totalResolved += first.resolved || 0;
+      for (let p = 1; p < pages; p++) {
+        setGeoNote('📍 위치 확인 중… (' + (p + 1) + '/' + pages + ')');
+        const d = await call({ page: p });
+        if (!d) break;
+        totalResolved += d.resolved || 0;
+        if (d.domesticCorrected) corrected = true;
       }
+
+      // 2) 여전히 남은 게 있으면 이름을 현지어/영어로 번역해 재시도
+      const check = await call({ page: 0 });
+      if (check && check.remaining > 0) {
+        setGeoNote('📍 이름 변환으로 재시도 중…');
+        const t = await call({ translate: true });
+        if (t) { totalResolved += t.resolved || 0; if (t.domesticCorrected) corrected = true; }
+      }
+
       setGeoNote('');
+      if (corrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
+      if (totalResolved > 0) { lastJson = ''; await load(); }
     }
 
     await load(true);

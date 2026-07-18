@@ -1,15 +1,23 @@
 // 좌표 없는 장소가 많은 md(수십 행)를 한 invocation의 subrequest 상한 안에서
-// 나눠 처리하는 페이지네이션 엔드포인트. 클라이언트가 remaining > 0인 동안 반복 호출한다.
+// 나눠 처리하는 페이지네이션 엔드포인트. 클라이언트가 page를 늘려가며 pages만큼 반복 호출한다.
 import { Env, admin, json, getLiveTrip } from '../lib/supa';
 import { verifySession, getCookie, sessionCookieName } from '../lib/session';
 import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic } from '../lib/geocode';
+import { callGemini, isDomestic } from '../lib/gemini';
 
 interface SessEnv extends Env { SESSION_SECRET: string; }
+
+const PAGE_SIZE = 10;
+const TRANSLATE_SYSTEM_PROMPT =
+  '여행지 명칭 번역가입니다. 각 한국어 장소명을 지도(OpenStreetMap)에서 검색 가능한 현지어 또는 영어 정식 명칭으로 바꾸세요. ' +
+  '도시명이 포함되면 유지하세요. 출력은 JSON 배열만: [{"old":"...","new":"..."}]';
 
 export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
   const token = String(body?.token || '');
   if (!/^[a-z0-9]{8}$/.test(token)) return json({ error: '잘못된 토큰' }, 400);
+  const page = Number.isFinite(body?.page) ? Math.max(0, Math.floor(Number(body.page))) : 0;
+  const translate = !!body?.translate;
 
   const trip = await getLiveTrip(env, token);
   if (!trip) return json({ error: '만료되었거나 없는 trip' }, 404);
@@ -22,35 +30,99 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   }
 
   const db = admin(env);
-  const { data: places, error } = await db.from('places').select('id, name, kind')
-    .eq('trip_id', trip.id).is('lat', null);
+  const dest = trip.destination || '';
+
+  // day/seq 순으로 안정 정렬 — 페이지가 매번 같은 순서를 가리키게 해서 앞 10곳만 무한 재시도되는 걸 막는다.
+  const { data: places, error } = await db.from('places').select('id, name, kind, lat, lng')
+    .eq('trip_id', trip.id).order('day').order('seq');
   if (error) return json({ error: '조회 실패: ' + error.message }, 500);
 
+  const allPlaces = places || [];
+  const missing = allPlaces.filter((p: any) => p.lat == null);
   // 이동 경로·자유시간 같은 항목은 애초에 좌표가 없는 게 정상 — 처리 대상에서 제외
-  const candidates = (places || []).filter((p: any) => !isNonGeocodable(p.name, p.kind));
+  const candidates = missing.filter((p: any) => !isNonGeocodable(p.name, p.kind));
 
-  // Cloudflare Workers 무료 플랜 subrequest 50개 제한 대비 — 한 번에 최대 10건만 처리
+  // 검색 전략용 domestic 산출: 저장된 trips.is_domestic은 과거 오판(예: EU 다국가 여행이 국내로
+  // 잘못 저장)일 수 있으므로 그대로 신뢰하지 않는다. 좌표가 이미 채워진 곳이 2곳 이상이면 그 다수결을,
+  // 아니면 목적지 문자열을 다시 판정해서 쓴다.
+  const coorded = allPlaces.filter((p: any) => p.lat != null);
+  const mv = majorityDomestic(coorded);
+  const domestic = mv !== null ? mv : isDomestic(dest);
+
+  if (translate) {
+    return handleTranslate(env, db, trip, dest, domestic, candidates);
+  }
+
+  const pages = Math.max(1, Math.ceil(candidates.length / PAGE_SIZE));
+  const batch = candidates.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+
+  // Cloudflare Workers 무료 플랜 subrequest 50개 제한 대비 — 한 번에 최대 30 fetch만 소비
   const budget: GeoBudget = { left: 30 };
-  const dest = trip.destination || '';
-  const center = await geocodeArea(dest, trip.is_domestic, env.KAKAO_REST_KEY, budget, db);
+  const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY, budget, db);
 
-  const batch = candidates.slice(0, 10);
   let resolved = 0;
   for (const p of batch) {
-    const g = await geocodeOne(p.name, dest, trip.is_domestic, env.KAKAO_REST_KEY, center, budget, db);
+    const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget, db);
     if (!g) continue;
     const { error: upErr } = await db.from('places').update({ lat: g.lat, lng: g.lng }).eq('id', p.id);
     if (!upErr) resolved++;
   }
 
-  // destination 문자열 휴리스틱이 놓친 경우, 지금까지 채워진 좌표 전체의 다수결로 국내/해외를 재판정한다.
-  let domesticCorrected = false;
-  const { data: allPlaces } = await db.from('places').select('lat, lng').eq('trip_id', trip.id).not('lat', 'is', null);
-  const majority = majorityDomestic(allPlaces || []);
-  if (majority !== null && majority !== trip.is_domestic) {
-    const { error: corrErr } = await db.from('trips').update({ is_domestic: majority }).eq('id', trip.id);
-    if (!corrErr) domesticCorrected = true;
+  const domesticCorrected = await correctDomesticIfNeeded(db, trip);
+
+  // db 재조회 없이 이번 호출 기준으로 계산 — candidates는 이번 호출 시작 시점의 미해결 후보 전체.
+  const remaining = Math.max(0, candidates.length - resolved);
+  return json({ processed: batch.length, resolved, remaining, page, pages, domesticCorrected });
+};
+
+// 좌표 있는 장소 전체의 다수결로 국내/해외를 재판정해 trips.is_domestic을 교정한다.
+async function correctDomesticIfNeeded(db: any, trip: any): Promise<boolean> {
+  const { data: freshAll } = await db.from('places').select('lat, lng').eq('trip_id', trip.id).not('lat', 'is', null);
+  const majority = majorityDomestic(freshAll || []);
+  if (majority === null || majority === trip.is_domestic) return false;
+  const { error: corrErr } = await db.from('trips').update({ is_domestic: majority }).eq('id', trip.id);
+  return !corrErr;
+}
+
+// 이름 기반 지오코딩이 계속 실패하는 장소(주로 해외 지명의 한글 표기)를 위한 번역 패스.
+// Gemini로 현지어/영어 정식 명칭으로 바꿔 다시 검색만 하고, 화면에 보이는 place.name은 건드리지 않는다.
+async function handleTranslate(
+  env: SessEnv, db: any, trip: any, dest: string, domestic: boolean, candidates: any[],
+): Promise<Response> {
+  const fail = () => json({ processed: 0, resolved: 0, translated: false });
+  if (!env.GEMINI_API_KEY) return fail();
+
+  const targets = candidates.slice(0, 15);
+  if (!targets.length) return fail();
+
+  let pairs: { old: string; new: string }[] = [];
+  try {
+    const names = targets.map((p: any) => p.name);
+    const text = await callGemini(
+      env.GEMINI_API_KEY,
+      [{ role: 'user', content: JSON.stringify(names) + ' (여행지: ' + dest + ')' }],
+      TRANSLATE_SYSTEM_PROMPT,
+      0.2,
+    );
+    const m = text.match(/\[[\s\S]*\]/);
+    pairs = m ? JSON.parse(m[0]) : [];
+  } catch {
+    return fail();
+  }
+  if (!Array.isArray(pairs) || !pairs.length) return fail();
+
+  const byOld = new Map(pairs.filter((p) => p && p.old && p.new).map((p) => [p.old, p.new]));
+  const budget: GeoBudget = { left: 35 };
+  let resolved = 0;
+  for (const p of targets) {
+    const newName = byOld.get(p.name);
+    if (!newName) continue;
+    const g = await geocodeOne(newName, dest, domestic, env.KAKAO_REST_KEY, null, budget, db);
+    if (!g) continue;
+    const { error: upErr } = await db.from('places').update({ lat: g.lat, lng: g.lng }).eq('id', p.id);
+    if (!upErr) resolved++;
   }
 
-  return json({ processed: batch.length, resolved, remaining: candidates.length - resolved, domesticCorrected });
-};
+  const domesticCorrected = await correctDomesticIfNeeded(db, trip);
+  return json({ processed: targets.length, resolved, translated: true, domesticCorrected });
+}

@@ -165,27 +165,47 @@
       tripMap.fit('all');
     }
 
-    // ── 위치 미확인 전량 해소: geocode-more를 remaining이 0이 될 때까지 반복 호출
+    // ── 위치 미확인 전량 해소: geocode-more를 페이지 단위로 순회하고, 그래도 남으면 번역 재시도 1회
     async function resolveAllCoords() {
       const note = document.getElementById('map-note');
-      let guard = 12; // 최대 120곳 (10곳 × 12회)
-      while (guard-- > 0) {
-        const r = await fetch('/api/geocode-more', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
-        if (!r.ok) break;
-        const d = await r.json();
-        if (d.domesticCorrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
-        if (d.resolved > 0) {
-          const rr = await fetch('/api/trip/' + token);
-          if (rr.ok) {
-            const { trip: t2, places, budget, checklist } = await rr.json();
-            render(t2, places, budget, checklist);
-            await initMap(t2, places);
-          }
+      const call = (b) => fetch('/api/geocode-more', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...b }) }).then((r) => r.ok ? r.json() : null);
+      const refresh = async () => {
+        const rr = await fetch('/api/trip/' + token);
+        if (rr.ok) {
+          const { trip: t2, places, budget, checklist } = await rr.json();
+          render(t2, places, budget, checklist);
+          await initMap(t2, places);
         }
-        if (!d.remaining) break;
-        note.textContent = '📍 위치 확인 중… 남은 ' + d.remaining + '곳';
+      };
+
+      let corrected = false;
+      // 1) 페이지 스윕 — 앞 10곳이 실패해도 뒤 후보들이 다음 페이지에서 반드시 시도된다
+      const first = await call({ page: 0 });
+      if (!first) { note.textContent = ''; return; }
+      if (first.domesticCorrected) corrected = true;
+      if (first.resolved > 0) await refresh();
+      const pages = Math.min(first.pages || 1, 10);
+      for (let p = 1; p < pages; p++) {
+        note.textContent = '📍 위치 확인 중… (' + (p + 1) + '/' + pages + ')';
+        const d = await call({ page: p });
+        if (!d) break;
+        if (d.domesticCorrected) corrected = true;
+        if (d.resolved > 0) await refresh();
       }
+
+      // 2) 여전히 남은 게 있으면 이름을 현지어/영어로 번역해 재시도
+      const check = await call({ page: 0 });
+      if (check && check.remaining > 0) {
+        note.textContent = '📍 이름 변환으로 재시도 중…';
+        const t = await call({ translate: true });
+        if (t) {
+          if (t.domesticCorrected) corrected = true;
+          if (t.resolved > 0) await refresh();
+        }
+      }
+
       note.textContent = '';
+      if (corrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
     }
 
     document.getElementById('btn-pay').onclick = async (e) => {
