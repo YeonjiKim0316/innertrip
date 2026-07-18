@@ -15,7 +15,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="config.js"></script>
   <script src="ph.js"></script>
-  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03;font-size:16px}</style>
+  <style>body{font-family:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#451a03}</style>
 </head>
 <body class="bg-amber-50/30">
   <main class="max-w-4xl mx-auto p-3 sm:p-6 pb-24">
@@ -30,6 +30,7 @@
           <button id="share" class="bg-amber-950 hover:bg-amber-900 text-white text-sm font-bold px-3 py-2">📋 링크 복사</button>
           <p id="online" class="mt-2 text-xs text-amber-100/80"></p>
           <button id="btn-pw" class="mt-1 text-xs text-amber-100/70 hover:text-white underline">🔒 비밀번호 변경</button>
+          <div class="mt-1 text-xs"><button id="font-minus" class="px-1.5 bg-white/15">가-</button><button id="font-plus" class="px-1.5 bg-white/15 ml-1">가+</button></div>
         </div>
       </div>
       <div id="hdr-widgets" class="mt-3 pt-3 border-t border-white/20 flex flex-col sm:flex-row gap-2 text-sm">
@@ -37,6 +38,7 @@
         <div id="hdr-fx" class="flex gap-2 items-center text-xs"></div>
       </div>
     </header>
+    <div id="offline-banner" class="hidden bg-stone-700 text-white text-xs text-center py-1.5">📡 오프라인 — 마지막 저장본을 보여드리고 있어요. 편집은 연결 후에.</div>
 
     <nav id="tabs" class="flex text-xs sm:text-sm font-bold text-center">
       <button data-tab="plan" class="tabbtn flex-1 py-2.5 border border-amber-200">🗓 일정</button>
@@ -176,7 +178,7 @@
   <div id="chatbot-wrap" class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
     <div id="qa" class="hidden mb-3 w-[92vw] max-w-sm h-[26rem] bg-white shadow-2xl border border-amber-200 flex flex-col">
       <div class="bg-amber-500 text-white px-4 py-3 flex justify-between items-center">
-        <p class="font-black text-sm">🤖 AI 가이드</p>
+        <p class="font-black text-sm">🤖 AI 가이드 <span id="qa-count" class="text-[10px] text-white/60"></span></p>
         <button id="qa-close" class="text-white/80 hover:text-white text-xl leading-none">×</button>
       </div>
       <div id="qa-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-sm bg-amber-50/50">
@@ -203,6 +205,7 @@
     let lastJson = '';
     let fixTargetId = null;
     let activeCount = 0;
+    let QA_LOG = JSON.parse(sessionStorage.getItem('it_qa_' + token) || '[]');
 
     // ── D-day 배지 (UTC 자정 기준 날짜 차이)
     function ddayLabel(startDate, endDate) {
@@ -265,7 +268,14 @@
       renderOnline();
       renderItinerary(); renderDayFilter(); renderFood(); renderBudget(); renderChecklist();
       drawMarkers();
-      if (first) { showTab('plan'); loadWx(); if (!TRIP.is_domestic) loadFx(); }
+      if (first) {
+        showTab(sessionStorage.getItem('it_tab_' + token) || 'plan');
+        // day 필터 복원: 저장된 day가 더 이상 존재하지 않으면 'all'로 폴백
+        const savedDay = sessionStorage.getItem('it_day_' + token);
+        const availDays = [...new Set(groupByDay(PLACES).map((g) => g.day))].filter((d) => d != null).map(String);
+        applyDayFilter(savedDay != null && (savedDay === 'all' || availDays.includes(savedDay)) ? savedDay : 'all');
+        if (!TRIP.is_domestic) loadFx();
+      }
     }
 
     // ── 일정 카드 (CRUD 버튼 포함)
@@ -314,6 +324,7 @@
 
     function applyDayFilter(d) {
       curDay = d;
+      sessionStorage.setItem('it_day_' + token, String(d));
       document.querySelectorAll('.dayblock').forEach((b) =>
         b.classList.toggle('hidden', !(d === 'all' || b.dataset.day === String(d))));
       renderDayFilter();
@@ -507,6 +518,7 @@
     // ── 탭
     function showTab(name) {
       curTab = name;
+      sessionStorage.setItem('it_tab_' + token, name);
       document.querySelectorAll('.sec').forEach((s) => s.classList.toggle('hidden', s.dataset.sec !== name));
       document.querySelectorAll('.tabbtn').forEach((b) => {
         const on = b.dataset.tab === name;
@@ -741,6 +753,26 @@
       $('qa-msgs').scrollTop = $('qa-msgs').scrollHeight;
       return div;
     }
+    // 세션 내 대화 복원 (텍스트만 저장 — user/bot 각각 qaMsg 재사용)
+    QA_LOG.forEach((e) => { qaMsg(e.q, 'user'); qaMsg(e.a, 'bot'); });
+
+    // ── AI 가이드 잔여 횟수(근사치): 429 에러는 서버가 그대로 보여주고, 여기 카운터는 클라이언트 로컬 집계일 뿐
+    // (세션스토리지 기반이라 탭을 새로 열면 리셋됨 — 서버의 실제 남은 횟수와 다를 수 있음)
+    function qaCountKey() {
+      const now = new Date();
+      const ymd = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
+      return 'it_qa_used_' + token + '_' + ymd;
+    }
+    function renderQaCount() {
+      const n = Number(sessionStorage.getItem(qaCountKey()) || 0);
+      $('qa-count').textContent = '오늘 ' + n + '/30';
+    }
+    function incQaCount() {
+      const n = Number(sessionStorage.getItem(qaCountKey()) || 0) + 1;
+      sessionStorage.setItem(qaCountKey(), String(n));
+      renderQaCount();
+    }
+    renderQaCount();
     async function qaSend() {
       const q = $('qa-input').value.trim();
       if (!q) return;
@@ -756,13 +788,33 @@
         const d = await r.json();
         think.remove();
         qaMsg(r.ok ? d.answer : '❌ ' + (d.error || 'HTTP ' + r.status), 'bot');
-        if (r.ok) track('guide_question', { edited: !!d.edited });
+        if (r.ok) {
+          track('guide_question', { edited: !!d.edited });
+          incQaCount();
+          QA_LOG.push({ q, a: d.answer });
+          if (QA_LOG.length > 20) QA_LOG = QA_LOG.slice(-20);
+          sessionStorage.setItem('it_qa_' + token, JSON.stringify(QA_LOG));
+        }
         if (r.ok && d.edited) { lastJson = ''; await load(); }
       } catch (e) { think.remove(); qaMsg('❌ ' + e.message, 'bot'); }
       finally { $('qa-send').disabled = false; }
     }
     $('qa-send').onclick = qaSend;
     $('qa-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') qaSend(); });
+
+    // ── 글자 크기 토글 (노약자 배려) — Tailwind는 rem 기반이라 루트 fontSize 변경만으로 전체 스케일됨
+    const FONT_STEPS = [14, 16, 18, 20];
+    let fontIdx = Number(localStorage.getItem('it_font') ?? 1);
+    function applyFont() { document.documentElement.style.fontSize = FONT_STEPS[fontIdx] + 'px'; localStorage.setItem('it_font', fontIdx); }
+    $('font-minus').onclick = () => { fontIdx = Math.max(0, fontIdx - 1); applyFont(); };
+    $('font-plus').onclick = () => { fontIdx = Math.min(FONT_STEPS.length - 1, fontIdx + 1); applyFont(); };
+    applyFont();
+
+    // ── 오프라인 배너: 폴링 load()는 오프라인 중 fetch 실패로 이미 조용히 넘어감 (변경 불필요, 배너만 추가)
+    function setOfflineBanner(offline) { $('offline-banner').classList.toggle('hidden', !offline); }
+    window.addEventListener('offline', () => setOfflineBanner(true));
+    window.addEventListener('online', () => { setOfflineBanner(false); lastJson = ''; load(); });
+    setOfflineBanner(!navigator.onLine);
 
     // ── 기타
     if (navigator.share) $('share').textContent = '📤 공유';
