@@ -87,8 +87,8 @@
       <!-- sticky 필터 줄: 스크롤해도 상단 고정 -->
       <div class="sticky top-0 z-30 bg-[#FAFAFA]/95 backdrop-blur -mx-1 px-1 py-2 no-print">
         <div class="flex items-center gap-2">
-          <input id="place-q" placeholder="검색" class="mt-input shrink-0 w-2/5 sm:w-1/2 lg:w-56 px-2 py-1.5 text-sm">
-          <div id="day-filter" class="flex-1 min-w-0 flex gap-1 text-xs overflow-x-auto whitespace-nowrap"></div>
+          <input id="place-q" placeholder="검색" class="mt-input flex-1 min-w-0 px-2 py-1.5 text-sm">
+          <select id="day-filter" class="mt-input shrink-0 px-2 py-1.5 text-sm"></select>
           <button onclick="openEdit('places',{})" class="mt-btn mt-btn-primary text-sm px-3 py-1.5 whitespace-nowrap shrink-0">➕ 직접</button>
         </div>
       </div>
@@ -449,9 +449,8 @@
     function renderDayFilter() {
       const days = [...new Set(groupByDay(itineraryPlaces(PLACES)).map((g) => g.day))].filter((d) => d != null);
       $('day-filter').innerHTML = ['all', ...days].map((d) =>
-        '<button data-day="' + d + '" class="daybtn mt-chip shrink-0 px-3 py-1.5 text-xs' +
-        (String(d) === String(curDay) ? ' mt-chip-on' : ' mt-chip-off') + '">' +
-        (d === 'all' ? '전체' : 'Day ' + d) + '</button>').join('');
+        '<option value="' + d + '"' + (String(d) === String(curDay) ? ' selected' : '') + '>' +
+        (d === 'all' ? '전체' : 'Day ' + d) + '</option>').join('');
     }
 
     function applyDayFilter(d) {
@@ -468,7 +467,7 @@
         if (t) selectCcy(t);
       }
     }
-    $('day-filter').onclick = (e) => { const b = e.target.closest('.daybtn'); if (b) applyDayFilter(b.dataset.day); };
+    $('day-filter').onchange = (e) => applyDayFilter(e.target.value);
 
     // ── 장소 후보 (day===0 센티널 — 일정에는 넣지 않고 후보만 모아둔 목록)
     function candidateCard(p) {
