@@ -32,10 +32,10 @@
 
     <div id="expiry-warn" class="hidden bg-red-600 text-white text-sm font-bold text-center py-2">⏰ 5분 안에 사라져요! 저장하려면 지금 시작하세요</div>
     <div class="bg-emerald-700 text-white p-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <p id="cta-text" class="text-sm font-bold">이 일정이 마음에 드나요? 저장하고 동행자와 함께 편집하세요. <span class="text-xs">(알파 기간 무료 · 정식 오픈 시 990원)</span></p>
+      <p id="cta-text" class="text-sm font-bold">베타 기간이에요 — 신청하시면 확인 후 무료로 발급해드려요.</p>
       <div class="flex gap-2 shrink-0">
         <button id="btn-retry" class="bg-white/20 hover:bg-white/30 text-white text-sm font-bold px-4 py-2 whitespace-nowrap">↩ 다시 만들기</button>
-        <button id="btn-pay" class="bg-white text-emerald-800 font-black px-6 py-2 whitespace-nowrap">무료로 시작하기</button>
+        <button id="btn-pay" class="bg-white text-emerald-800 font-black px-6 py-2 whitespace-nowrap">🚀 베타 이용 신청</button>
       </div>
     </div>
 
@@ -67,6 +67,7 @@
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const token = new URLSearchParams(location.search).get('t');
     const isDemo = token === 'demo0000';
+    const BETA_FORM_URL = 'https://forms.gle/example123';
     let tripMap = null;
 
     async function boot() {
@@ -87,6 +88,8 @@
         document.getElementById('cta-text').textContent = '완성된 예시예요. 나도 이런 여행 카드를 만들어볼까요?';
         document.getElementById('btn-pay').textContent = '나도 만들어보기 →';
         document.getElementById('btn-retry').classList.add('hidden');
+      } else if (trip.meta && trip.meta.beta_applied) {
+        showBetaApplied();
       } else {
         startCountdown(trip.expires_at);
       }
@@ -208,26 +211,28 @@
       if (corrected) { location.reload(); return; } // 지도 백엔드가 바뀌므로 전체 리로드
     }
 
-    document.getElementById('btn-pay').onclick = async (e) => {
+    document.getElementById('btn-pay').onclick = async () => {
       if (isDemo) { track('demo_cta_clicked'); location.href = '/'; return; }
-      // ponytail: 개발용 mock 결제. SP7에서 네이버페이로 교체 + /api/mock-pay 삭제
-      track('payment_clicked');
-      e.target.disabled = true;
-      e.target.textContent = '처리 중…';
-      try {
-        const r = await fetch('/api/mock-pay', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
-        });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) { alert('❌ ' + (d.error || '준비 중입니다')); return; }
-        track('payment_completed', { mock: true });
-        location.href = '/setup.html?t=' + token;
-      } finally {
-        e.target.disabled = false;
-        e.target.textContent = '무료로 시작하기';
-      }
+      track('beta_apply_clicked');
+      const r = await fetch('/api/beta-apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { alert('❌ ' + (d.error || '신청 처리 실패')); return; }
+      showBetaApplied();
+      window.open(BETA_FORM_URL, '_blank');
     };
+    function showBetaApplied() {
+      document.getElementById('countdown-label').textContent = '신청 검토 중 보관';
+      document.getElementById('countdown').textContent = '72시간';
+      document.getElementById('countdown').classList.remove('text-red-300', 'text-2xl');
+      document.getElementById('countdown').classList.add('text-sm');
+      document.getElementById('expiry-warn').classList.add('hidden');
+      const cta = document.getElementById('cta-text');
+      cta.innerHTML = '📮 신청 폼에 <b>카드 번호</b>를 꼭 적어주세요: <code class="bg-white/20 px-2 py-0.5">' + token + '</code> <button id="copy-token" class="underline">복사</button><br><span class="text-xs">발급되면 알려주신 연락처로 링크를 보내드려요.</span>';
+      document.getElementById('copy-token').onclick = () => { navigator.clipboard.writeText(token); document.getElementById('copy-token').textContent = '✅'; };
+      const btn = document.getElementById('btn-pay');
+      btn.textContent = '📝 신청 폼 다시 열기';
+      btn.onclick = () => window.open(BETA_FORM_URL, '_blank');
+    }
 
     document.getElementById('btn-retry').onclick = () => { track('retry_clicked'); location.href = '/?retry=1'; };
 
