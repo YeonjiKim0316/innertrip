@@ -7,6 +7,9 @@ export interface GeoBudget { left: number; kakaoDown?: boolean; }
 
 const CACHE_TABLE = 'geocode_cache';
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30일 — purge_expired_trips에서도 같은 기간으로 삭제
+const MISS_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 — 실패는 짧게만 기억한다(일시적 장애·오탈자 교정 기회를 위해 성공보다 훨씬 짧게)
+// 실패 마커 좌표. (0,0)은 기니만 인근 공해상이라 실제 장소 데이터와 충돌하지 않는다.
+const MISS_COORD: Coord = { lat: 0, lng: 0 };
 
 // 정규화된 캐시 키. 대소문자·앞뒤/연속 공백 차이로 캐시가 갈리지 않도록 정규화한다.
 export function cacheKey(name: string, destination: string): string {
@@ -69,13 +72,21 @@ export function isNonGeocodable(name: string, kind?: string): boolean {
   return false;
 }
 
-async function cacheGet(db: any, key: string): Promise<Coord | null> {
+// 캐시 조회. 성공 좌표는 Coord, "이미 찾아봤지만 못 찾았음"은 'miss', 캐시 없음/만료는 null.
+// 쿼리 자체는 (더 긴) 성공 TTL 30일로 걸러 신선도를 1차로 거르고,
+// provider==='miss'인 행은 24시간 TTL을 코드에서 추가로 적용한다(성공보다 훨씬 짧게 기억).
+async function cacheGet(db: any, key: string): Promise<Coord | 'miss' | null> {
   if (!db) return null;
   try {
     const cutoff = new Date(Date.now() - CACHE_TTL_MS).toISOString();
-    const { data } = await db.from(CACHE_TABLE).select('lat, lng')
+    const { data } = await db.from(CACHE_TABLE).select('lat, lng, provider, created_at')
       .eq('key', key).gte('created_at', cutoff).maybeSingle();
-    return data ? { lat: Number(data.lat), lng: Number(data.lng) } : null;
+    if (!data) return null;
+    if (data.provider === 'miss') {
+      const age = Date.now() - new Date(data.created_at).getTime();
+      return age <= MISS_TTL_MS ? 'miss' : null;
+    }
+    return { lat: Number(data.lat), lng: Number(data.lng) };
   } catch { return null; }
 }
 
@@ -86,10 +97,18 @@ async function cacheSet(db: any, key: string, coord: Coord, provider: string): P
   } catch { /* 캐시 기록 실패는 치명적이지 않다 — 다음 호출에서 다시 시도 */ }
 }
 
+// 카카오 연속 호출 버스트가 rate limit("API limit has been exceeded")을 유발하는 것으로 진단됨
+// (월 사용량 103/30만인데 차단 — 총량이 아니라 순간 속도 문제). 호출 간 최소 간격을 보장한다.
+let lastKakaoCall = 0;
+const KAKAO_MIN_INTERVAL_MS = 250;
+
 async function kakaoSearch(budget: GeoBudget, query: string, kakaoKey: string, center?: Coord): Promise<Coord | null> {
   if (budget.kakaoDown) return null;
   if (budget.left <= 0) return null;
   if (!kakaoKey) return null;
+  const wait = lastKakaoCall + KAKAO_MIN_INTERVAL_MS - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastKakaoCall = Date.now();
   let url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(query)}&size=1`;
   // 중심이 있으면 반경 20km로 좁힌다 — 동명 상호 오매칭을 막고 적중률을 올린다
   if (center) url += `&x=${center.lng}&y=${center.lat}&radius=20000&sort=distance`;
@@ -126,20 +145,31 @@ export async function geocodeArea(
   if (!destination) return null;
   const key = cacheKey('__area__', destination);
   const cached = await cacheGet(db, key);
+  if (cached === 'miss') return null;
   if (cached) return cached;
 
   const clean = destination.replace(/,?\s*(대한민국|한국|South Korea|Korea)\s*$/i, '').trim();
   let result: Coord | null = null;
   let provider = '';
+  let attempted = false;
+  // 실제로 fetch를 시도했는지(예산 소진/카카오 다운으로 건너뛴 게 아닌지) 판별용.
+  // 이 값이 true인 경로를 하나라도 거쳤을 때만 실패를 캐시에 남긴다 — "진짜 실패"만 기억한다.
+  const willAttempt = () => budget.left > 0 && !budget.kakaoDown;
   if (domestic) {
+    if (willAttempt()) attempted = true;
     const k = (await kakaoSearch(budget, clean, kakaoKey)) || (await kakaoSearch(budget, clean.split(/[\s,]+/).pop() || clean, kakaoKey));
     if (k) { result = k; provider = 'kakao'; }
   }
   if (!result) {
+    if (willAttempt()) attempted = true;
     const n = await nominatim(budget, destination);
     if (n) { result = n; provider = 'nominatim'; }
   }
-  if (result) await cacheSet(db, key, result, provider);
+  if (result) {
+    await cacheSet(db, key, result, provider);
+  } else if (attempted) {
+    await cacheSet(db, key, MISS_COORD, 'miss');
+  }
   return result;
 }
 
@@ -157,16 +187,23 @@ export async function geocodeOne(
 
   const key = cacheKey(clean, destination);
   const cached = await cacheGet(db, key);
+  if (cached === 'miss') return null;
   if (cached) return cached;
 
   let result: Coord | null = null;
   let provider = '';
+  let attempted = false;
+  // 실제로 fetch를 시도했는지(예산 소진/카카오 다운으로 건너뛴 게 아닌지) 판별용.
+  // 이 값이 true인 경로를 하나라도 거쳤을 때만 실패를 캐시에 남긴다 — "진짜 실패"만 기억한다.
+  const willAttempt = () => budget.left > 0 && !budget.kakaoDown;
   if (domestic && kakaoKey) {
     if (center) {
+      if (willAttempt()) attempted = true;
       const hit = await kakaoSearch(budget, clean, kakaoKey, center);
       if (hit) { result = hit; provider = 'kakao'; }
     }
     if (!result) {
+      if (willAttempt()) attempted = true;
       const withArea = await kakaoSearch(budget, `${clean} ${area}`, kakaoKey);
       if (withArea) { result = withArea; provider = 'kakao'; }
     }
@@ -174,26 +211,36 @@ export async function geocodeOne(
   if (!result) {
     if (domestic) {
       // 국내 경로는 기존 그대로 — 단발 nominatim 폴백
+      if (willAttempt()) attempted = true;
       const n = await nominatim(budget, `${clean}, ${destination}`);
       if (n) { result = n; provider = 'nominatim'; }
     } else {
       // 해외: 다국가 destination("오스트리아, 헝가리, 체코")은 접미사로 붙이면 쿼리가 오염되어
       // 검색이 실패하므로, 콤마가 있으면 접미사 없이 먼저 시도한다.
       const hasComma = destination.includes(',');
+      if (willAttempt()) attempted = true;
       let n: Coord | null = hasComma
         ? await nominatim(budget, clean)
         : await nominatim(budget, `${clean}, ${destination}`);
       if (!n) {
         const alt = parenAltName(name);
-        if (alt) n = await nominatim(budget, alt);
+        if (alt) {
+          if (willAttempt()) attempted = true;
+          n = await nominatim(budget, alt);
+        }
       }
       if (!n && hasComma) {
         const firstCountry = destination.split(',')[0].trim();
+        if (willAttempt()) attempted = true;
         n = await nominatim(budget, `${clean}, ${firstCountry}`);
       }
       if (n) { result = n; provider = 'nominatim'; }
     }
   }
-  if (result) await cacheSet(db, key, result, provider);
+  if (result) {
+    await cacheSet(db, key, result, provider);
+  } else if (attempted) {
+    await cacheSet(db, key, MISS_COORD, 'miss');
+  }
   return result;
 }
