@@ -1,6 +1,6 @@
-// 1순위 3.5-flash-lite: 저가이면서 2.5-lite보다 도구 호출·추론 품질 우수 (사용자 결정 2026-07-18).
+// 1순위 3.1-flash-lite: 저가이면서 2.5-lite보다 도구 호출·추론 품질 우수 (사용자 결정 2026-07-18).
 // 429/503 시 다음 모델로 폴백.
-const MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const MODELS = ['gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 
 // 국내 판정: 해외 지명 키워드가 없고 한국 지명이거나 순한글 짧은 지명이면 국내로 본다.
 // ponytail: 키워드 휴리스틱. 오판 시 사용자 편집(SP4)에서 수정 가능.
@@ -80,7 +80,8 @@ export async function callGemini(
         }),
       },
     );
-    if (res.status === 429 || res.status === 503) continue;
+    // 404: 모델명 오기/지원 종료 — 오타 하나가 전면 장애가 되지 않도록 다음 모델로 폴백
+    if (res.status === 429 || res.status === 503 || res.status === 404) continue;
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
     const data: any = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') || '';
@@ -116,7 +117,8 @@ async function sendOnce(
         }),
       },
     );
-    if (res.status === 429 || res.status === 503) continue;
+    // 404: 모델명 오기/지원 종료 — 오타 하나가 전면 장애가 되지 않도록 다음 모델로 폴백
+    if (res.status === 429 || res.status === 503 || res.status === 404) continue;
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${await res.text()}`);
     return res.json();
   }
