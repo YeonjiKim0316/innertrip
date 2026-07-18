@@ -212,7 +212,7 @@
 
     // ── 일정 카드 (CRUD 버튼 포함)
     // 서버 isNonGeocodable(functions/lib/geocode.ts)과 동일 규칙의 클라이언트 복제본 — 좌표가 애초에 없는 게 정상인 항목은 배지 생략
-    const NON_GEO = /->|→|현지\s*식당|현지식|자유\s*시간|자유일정|시내\s*관광|기내|선택\s*관광/;
+    const NON_GEO = /->|→|현지\s*식당|현지식|호텔\s*식당|자유\s*시간|자유일정|시내\s*관광|시내$|기내|선택\s*관광/;
     function isNonGeo(p) {
       return NON_GEO.test(p.name) || (p.kind === 'transport' && /이동|출발|도착/.test(p.name));
     }

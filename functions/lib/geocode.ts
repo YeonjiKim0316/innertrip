@@ -64,7 +64,7 @@ export function majorityDomestic(places: { lat: any; lng: any }[]): boolean | nu
 export function isNonGeocodable(name: string, kind?: string): boolean {
   if (!name) return false;
   if (name.includes('->') || name.includes('→')) return true;
-  if (/현지\s*식당|현지식|자유\s*시간|자유일정|시내\s*관광|기내|선택\s*관광/.test(name)) return true;
+  if (/현지\s*식당|현지식|호텔\s*식당|자유\s*시간|자유일정|시내\s*관광|시내$|기내|선택\s*관광/.test(name)) return true;
   if (kind === 'transport' && /이동|출발|도착/.test(name)) return true;
   return false;
 }
