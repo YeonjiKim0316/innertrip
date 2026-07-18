@@ -44,9 +44,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (needGeo.length) {
     // Cloudflare Workers 무료 플랜 subrequest 50개 제한 대비 — 지오코딩 fetch 예산 상한
     const budget: GeoBudget = { left: 20 };
-    const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY, budget);
+    const center = await geocodeArea(dest, domestic, env.KAKAO_REST_KEY, budget, db);
     for (const p of needGeo) {
-      const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget);
+      const g = await geocodeOne(p.name, dest, domestic, env.KAKAO_REST_KEY, center, budget, db);
       if (g) { p.lat = g.lat; p.lng = g.lng; }
       else warnings.push(`좌표 미확인: ${p.name}`);
     }

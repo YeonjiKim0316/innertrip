@@ -73,6 +73,7 @@ export async function runVerifier(
   domestic: boolean,
   kakaoKey: string,
   geminiKey: string,
+  db?: any,
 ): Promise<{ md: string; report: VerifyReport }> {
   const report: VerifyReport = { total: 0, alreadyHad: 0, geocoded: 0, replaced: 0, unresolved: [], llmCalls: 0, budgetExhausted: false };
   const t = parsePlacesTable(md);
@@ -89,7 +90,7 @@ export async function runVerifier(
   const budget: GeoBudget = { left: 30 };
 
   // 목적지 중심을 먼저 잡는다 — 각 장소를 이 반경에서 찾으면 적중률이 크게 오른다
-  const center: Coord | null = await geocodeArea(destination, domestic, kakaoKey, budget);
+  const center: Coord | null = await geocodeArea(destination, domestic, kakaoKey, budget, db);
 
   // ── 1차: 지오코딩 (LLM 0회). 순차 — Nominatim은 1rps 제한이 있다.
   const missing: number[] = [];
@@ -98,7 +99,7 @@ export async function runVerifier(
     const name = rows[i][ni];
     if (!name) continue;
     if (rows[i][lai] && rows[i][lni]) { report.alreadyHad++; continue; }
-    const g = await geocodeOne(name, destination, domestic, kakaoKey, center, budget);
+    const g = await geocodeOne(name, destination, domestic, kakaoKey, center, budget, db);
     if (g) {
       rows[i][lai] = String(g.lat);
       rows[i][lni] = String(g.lng);
@@ -134,7 +135,7 @@ export async function runVerifier(
         const orig = rows[i][ni];
         const hit = pairs.find((p) => p.old === orig && p.new && p.new !== orig);
         if (!hit) continue;
-        const g = await geocodeOne(hit.new, destination, domestic, kakaoKey, center, budget);
+        const g = await geocodeOne(hit.new, destination, domestic, kakaoKey, center, budget, db);
         if (g) {
           rows[i][ni] = hit.new;
           rows[i][lai] = String(g.lat);

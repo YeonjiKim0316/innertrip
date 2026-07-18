@@ -22,6 +22,7 @@ export async function runPipeline(
   geminiKey: string,
   kakaoKey: string,
   messages: { role: string; content: string }[],
+  db?: any,
 ): Promise<PipelineResult> {
   const agents = ['planner'];
 
@@ -37,7 +38,7 @@ export async function runPipeline(
   let md = tripMd;
   let report: VerifyReport | null = null;
   try {
-    const v = await runVerifier(md, destination, domestic, kakaoKey, geminiKey);
+    const v = await runVerifier(md, destination, domestic, kakaoKey, geminiKey, db);
     md = v.md;
     report = v.report;
     agents.push('verifier');

@@ -38,7 +38,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   let result;
   try {
-    result = await runPipeline(env.GEMINI_API_KEY, env.KAKAO_REST_KEY, messages);
+    result = await runPipeline(env.GEMINI_API_KEY, env.KAKAO_REST_KEY, messages, db);
   } catch (e: any) {
     return json({ error: 'AI 응답 실패: ' + e.message, token }, 502);
   }
