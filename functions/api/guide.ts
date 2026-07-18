@@ -336,6 +336,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   let answer: string;
   let edited = false;
   let calledTools: string[] = [];
+  let crossCheck: string | null = null;
   try {
     const searchPlaceCount = { n: 0 };
     const { text, toolCalls } = await callGeminiAgent(
@@ -349,6 +350,16 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     // 조회성 도구(web_search, search_place)는 일정을 바꾸지 않으므로 편집으로 치지 않는다.
     edited = toolCalls.some((c) => c.name !== 'web_search' && c.name !== 'search_place');
     calledTools = toolCalls.map((c) => c.name);
+    // 검색 도구를 쓴 턴엔 사용자가 바로 교차검증할 수 있는 구글 검색 링크를 함께 준다.
+    // 대표 쿼리는 마지막 검색 쿼리 — 여러 번 검색했다면 최종적으로 참고한 검색어일 가능성이 높다.
+    const searchQueries = toolCalls
+      .filter((c) => c.name === 'web_search' || c.name === 'search_place')
+      .map((c) => c.args?.query)
+      .filter((q) => typeof q === 'string' && q.trim());
+    if (searchQueries.length) {
+      const lastQuery = searchQueries[searchQueries.length - 1];
+      crossCheck = 'https://www.google.com/search?q=' + encodeURIComponent(String(lastQuery).slice(0, 100));
+    }
   } catch (e: any) {
     return json({ error: 'AI 응답 실패: ' + e.message }, 502);
   }
@@ -362,5 +373,6 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   if (edited) await broadcastChange(env, trip.trip_token);
 
   // tools: 진단용 — 어떤 도구가 실제 호출됐는지. 클라이언트는 무시해도 됨.
-  return json({ answer, edited, tools: calledTools });
+  // crossCheck: 검색 도구를 쓴 턴에만 채워짐 — 사용자가 구글에서 바로 교차검증할 수 있는 링크.
+  return json({ answer, edited, tools: calledTools, crossCheck });
 };

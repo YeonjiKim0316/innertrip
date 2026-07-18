@@ -1090,7 +1090,7 @@
     // ── AI 가이드
     $('qa-toggle').onclick = () => { $('qa').classList.toggle('hidden'); $('qa-input').focus(); };
     $('qa-close').onclick = () => $('qa').classList.add('hidden');
-    function qaMsg(text, who) {
+    function qaMsg(text, who, crossCheck) {
       const div = document.createElement('div');
       div.className = who === 'user' ? 'text-right' : '';
       const b = document.createElement('div');
@@ -1098,6 +1098,18 @@
         : 'inline-block bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm max-w-[85%] whitespace-pre-wrap';
       b.textContent = text;
       div.appendChild(b);
+      // 검색 도구를 쓴 턴엔 서버가 crossCheck(구글 검색 URL)를 내려준다 — 그대로만 쓰고 클라이언트에서 조립하지 않는다.
+      if (who !== 'user' && typeof crossCheck === 'string' && crossCheck.indexOf('https://www.google.com/search?q=') === 0) {
+        const linkWrap = document.createElement('div');
+        const a = document.createElement('a');
+        a.href = crossCheck.replace(/"/g, ''); // attribute injection 방지 (defense in depth)
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.className = 'block mt-1 text-xs text-[#999999] underline';
+        a.textContent = '🔎 구글에서 교차검증';
+        linkWrap.appendChild(a);
+        div.appendChild(linkWrap);
+      }
       $('qa-msgs').appendChild(div);
       $('qa-msgs').scrollTop = $('qa-msgs').scrollHeight;
       return div;
@@ -1136,7 +1148,7 @@
         });
         const d = await r.json();
         think.remove();
-        qaMsg(r.ok ? d.answer : '❌ ' + (d.error || 'HTTP ' + r.status), 'bot');
+        qaMsg(r.ok ? d.answer : '❌ ' + (d.error || 'HTTP ' + r.status), 'bot', r.ok ? d.crossCheck : null);
         if (r.ok) {
           track('guide_question', { edited: !!d.edited });
           incQaCount();
