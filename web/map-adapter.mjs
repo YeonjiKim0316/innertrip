@@ -7,6 +7,9 @@
 const HOTEL_COLOR = '#DC2626';
 const ok = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 const hasCoords = (p) => ok(p.lat) && ok(p.lng);
+// 지도 핀 대상: 좌표가 있고 교통(출발·이동)이 아닌 장소. 출발지(예: 서울 양재역)를 울진 여행 지도에
+// 찍으면 지도가 서울~울진을 다 담으려 확 줌아웃돼 방문지가 안 보인다 — 교통류는 일정 목록에만 두고 지도에선 뺀다.
+const mapPin = (p) => hasCoords(p) && p.kind !== 'transport';
 
 function pinColor(p, dayColor) {
   return p.kind === 'hotel' ? HOTEL_COLOR : dayColor(p.day);
@@ -122,7 +125,7 @@ async function createKakaoMap(el, opts) {
       if (vis) { b.extend(o.ov.getPosition()); count++; last = o.ov.getPosition(); }
     });
     if (!opts.noRoute) {
-      const byDay = groupByDaySorted(data.filter(hasCoords), day);
+      const byDay = groupByDaySorted(data.filter(mapPin), day);
       for (const [k, pl] of Object.entries(byDay)) {
         if (pl.length < 2) continue;
         lines.push(new km.Polyline({
@@ -134,7 +137,7 @@ async function createKakaoMap(el, opts) {
       }
     }
     if (day === 'all') {
-      const visiblePts = data.filter(hasCoords);
+      const visiblePts = data.filter(mapPin);
       const center = densestCenter(visiblePts);
       // 카카오 level 7 ≈ 구글 줌 13 근사
       if (center) { map.setCenter(new km.LatLng(center.lat, center.lng)); map.setLevel(7); }
@@ -146,7 +149,7 @@ async function createKakaoMap(el, opts) {
     setData(places) {
       data = places || [];
       clear();
-      for (const p of data.filter(hasCoords)) {
+      for (const p of data.filter(mapPin)) {
         const ov = new km.CustomOverlay({
           position: new km.LatLng(Number(p.lat), Number(p.lng)),
           content: pinDiv(p), yAnchor: opts.pinLabel ? 0.1 : 0.5,
@@ -207,7 +210,7 @@ async function createGoogleMap(el, opts) {
       if (vis) { b.extend(o.mk.position); count++; last = o.mk.position; }
     });
     if (!opts.noRoute) {
-      const byDay = groupByDaySorted(data.filter(hasCoords), day);
+      const byDay = groupByDaySorted(data.filter(mapPin), day);
       for (const [k, pl] of Object.entries(byDay)) {
         if (pl.length < 2) continue;
         lines.push(new google.maps.Polyline({
@@ -218,7 +221,7 @@ async function createGoogleMap(el, opts) {
       }
     }
     if (day === 'all') {
-      const visiblePts = data.filter(hasCoords);
+      const visiblePts = data.filter(mapPin);
       const center = densestCenter(visiblePts);
       if (center) { map.setCenter(center); map.setZoom(13); }
     } else if (count === 1 && last) { map.setCenter(last); map.setZoom(14); }
@@ -229,7 +232,7 @@ async function createGoogleMap(el, opts) {
     setData(places) {
       data = places || [];
       clear();
-      for (const p of data.filter(hasCoords)) {
+      for (const p of data.filter(mapPin)) {
         let content;
         if (opts.pinLabel) {
           // 라벨 핀(후보 지도용): 상시 표시되는 이름+카테고리 라벨. AdvancedMarker의 기본 앵커(콘텐츠 하단 중앙)에
