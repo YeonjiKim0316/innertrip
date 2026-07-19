@@ -18,14 +18,22 @@
   <main class="w-full max-w-md">
     <div class="bg-emerald-700 text-white rounded-[12px] p-6 text-center">
       <h1 class="text-2xl font-black">🎉 결제 완료!</h1>
-      <p class="mt-1 text-sm text-emerald-50">동행자와 함께 쓸 비밀번호를 정해주세요</p>
+      <p class="mt-1 text-sm text-emerald-50">비밀번호 2개를 정해주세요</p>
     </div>
 
-    <form id="f" class="mt-card mt-3 p-5 space-y-3">
-      <input id="pw" type="password" placeholder="비밀번호 (4자 이상)" aria-label="비밀번호 (4자 이상)" required minlength="4" autofocus
-        class="mt-input w-full px-3 py-3 text-lg text-center">
-      <input id="pw2" type="password" placeholder="비밀번호 확인" aria-label="비밀번호 확인" required minlength="4"
-        class="mt-input w-full px-3 py-3 text-lg text-center">
+    <form id="f" class="mt-card mt-3 p-5 space-y-4">
+      <div class="space-y-2">
+        <p class="text-sm font-bold">👀 열람 비밀번호 <span class="text-[#757575] font-normal">— 동행자에게 공유(보기 전용)</span></p>
+        <input id="pw" type="password" placeholder="열람 비밀번호 (4자 이상)" aria-label="열람 비밀번호 (4자 이상)" required minlength="4" autofocus
+          class="mt-input w-full px-3 py-3 text-lg text-center">
+        <input id="pw2" type="password" placeholder="열람 비밀번호 확인" aria-label="열람 비밀번호 확인" required minlength="4"
+          class="mt-input w-full px-3 py-3 text-lg text-center">
+      </div>
+      <div class="space-y-2">
+        <p class="text-sm font-bold">✏️ 편집 비밀번호 <span class="text-[#757575] font-normal">— 일정을 고칠 때 (나만/함께 편집할 사람만)</span></p>
+        <input id="editpin" type="password" placeholder="편집 비밀번호 (4자 이상)" aria-label="편집 비밀번호 (4자 이상)" required minlength="4"
+          class="mt-input w-full px-3 py-3 text-lg text-center">
+      </div>
       <button type="submit" class="mt-btn mt-btn-primary w-full py-3">설정하고 시작하기</button>
       <p id="err" class="hidden text-sm text-red-600 text-center" role="alert"></p>
     </form>
@@ -36,7 +44,7 @@
       <button id="copy" class="mt-btn mt-btn-primary w-full py-3">📋 공유 문구 복사</button>
       <p id="copy-manual" class="hidden text-xs text-[#757575]">자동 복사가 안 돼요 — 위 상자의 글자를 길게 눌러 직접 복사하세요</p>
       <a id="go" href="#" class="mt-btn block text-center w-full bg-emerald-700 hover:bg-emerald-600 text-white font-black py-3">대시보드로 이동 →</a>
-      <p class="text-xs text-[#757575]">비밀번호는 다시 보여드리지 않아요. 카톡 등으로 바로 공유해두세요.</p>
+      <p class="text-xs text-[#757575]">동행자에겐 <b>열람 비밀번호</b>만 공유하세요. 일정을 직접 고칠 땐 대시보드의 <b>✏️ 편집하기</b>에서 <b>편집 비밀번호</b>를 입력하면 돼요. 비밀번호는 다시 보여드리지 않으니 지금 저장해두세요.</p>
     </div>
   </main>
   <script type="module">
@@ -49,20 +57,21 @@
       e.preventDefault();
       const err = $('err');
       err.classList.add('hidden');
-      const pw = $('pw').value, pw2 = $('pw2').value;
-      if (pw !== pw2) { err.textContent = '❌ 비밀번호가 서로 달라요'; err.classList.remove('hidden'); return; }
+      const pw = $('pw').value, pw2 = $('pw2').value, editPin = $('editpin').value;
+      if (pw !== pw2) { err.textContent = '❌ 열람 비밀번호가 서로 달라요'; err.classList.remove('hidden'); return; }
+      if (editPin === pw) { err.textContent = '❌ 편집 비밀번호는 열람 비밀번호와 다르게 정해주세요'; err.classList.remove('hidden'); return; }
       const r = await fetch('/api/trip/set-password', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, password: pw }),
+        body: JSON.stringify({ token, password: pw, editPin }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { err.textContent = '❌ ' + (d.error || 'HTTP ' + r.status); err.classList.remove('hidden'); return; }
       const url = location.origin + '/t/' + token;
-      $('share-url').textContent = url + '  ·  비밀번호: ' + pw;
+      $('share-url').textContent = url + '  ·  열람 비밀번호: ' + pw;
       $('go').href = '/trip.html?t=' + token;
       if (navigator.share) $('copy').textContent = '📤 카톡·메시지로 공유';
       $('copy').onclick = async () => {
-        const text = '🧳 우리 여행 일정표예요!\n' + url + '\n비밀번호: ' + pw;
+        const text = '🧳 우리 여행 일정표예요!\n' + url + '\n열람 비밀번호: ' + pw;
         $('copy-manual').classList.add('hidden');
         await shareOrCopy(text, (status) => {
           if (status === 'copied') {

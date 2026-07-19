@@ -100,7 +100,7 @@
           <div class="flex flex-wrap items-center justify-end gap-2">
             <p id="online" class="text-xs text-[#757575] whitespace-nowrap" aria-live="polite"></p>
             <button id="edit-unlock" class="hidden text-xs mt-btn mt-btn-primary px-2 py-1 whitespace-nowrap">✏️ 편집하기</button>
-            <button id="edit-setpin" class="hidden text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap">🔑 편집 PIN</button>
+            <button id="edit-setpin" class="hidden text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap">🔑 편집 비밀번호</button>
             <button id="ro-toggle" class="hidden text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap"></button>
             <button id="btn-pw" class="ro-hide text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap">🔒 비밀번호 변경</button>
           </div>
@@ -288,12 +288,12 @@
     </div>
   </div>
 
-  <!-- 편집 PIN 모달: 열람자는 PIN 입력해 편집 모드 켜기(unlock), 소유자는 PIN 설정/변경(set) -->
+  <!-- 편집 비밀번호 모달: 열람자는 PIN 입력해 편집 모드 켜기(unlock), 소유자는 PIN 설정/변경(set) -->
   <div id="editpin-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="editpin-title">
     <div class="mt-card p-5 w-full max-w-sm">
       <h2 id="editpin-title" class="text-lg font-black mb-1"></h2>
       <p id="editpin-desc" class="text-sm text-[#757575] mb-3"></p>
-      <input id="editpin-input" type="password" inputmode="numeric" minlength="4" maxlength="50" aria-label="편집 PIN" class="mt-input w-full px-3 py-2">
+      <input id="editpin-input" type="password" inputmode="numeric" minlength="4" maxlength="50" aria-label="편집 비밀번호" class="mt-input w-full px-3 py-2">
       <p id="editpin-err" class="hidden text-sm text-red-600 mt-2" role="alert"></p>
       <div class="flex mt-3 gap-2">
         <button id="editpin-cancel" class="mt-btn mt-btn-outline flex-1 py-2">취소</button>
@@ -344,7 +344,7 @@
     function itineraryPlaces(list) { return (list || []).filter((p) => !isCandidate(p)); }
     let TRIP = {}, PLACES = [], BUDGET = [], CHECKLIST = [], curDay = 'all', curTab = 'plan';
     // 편집 가능 여부(클라이언트 UX 판단용 — 서버가 최종 방어선): 읽기전용(샘플·여행사 잠금)이면 무조건 불가.
-    // 그 외엔 편집 세션(role==='o')만 편집 가능. 열람자(role==='v')는 편집 PIN을 입력해 편집 모드를 켜야 한다.
+    // 그 외엔 편집 세션(role==='o')만 편집 가능. 열람자(role==='v')는 편집 비밀번호을 입력해 편집 모드를 켜야 한다.
     // applyReadonlyUi()에서 매 렌더마다 갱신.
     let canEditClient = false;
     let lastJson = '';
@@ -495,7 +495,7 @@
     // ── 읽기전용(샘플·여행사 일정표 잠금) UI 반영: 배지·body.ro 클래스(CSS로 편집 컨트롤 일괄 숨김)·
     // 소유자용 잠금 토글(비샘플에만 노출) · AI 가이드 첫 안내 문구 · 샘플 3회 제한 UI.
     function applyReadonlyUi(first) {
-      // 편집 가능: 읽기전용 아님 + 편집 세션(role 'o'). 열람자는 편집 PIN을 입력해야 role 'o'가 된다.
+      // 편집 가능: 읽기전용 아님 + 편집 세션(role 'o'). 열람자는 편집 비밀번호을 입력해야 role 'o'가 된다.
       canEditClient = !TRIP.readonly && TRIP.role === 'o';
       document.body.classList.toggle('ro', !canEditClient);
       const badge = $('ro-badge');
@@ -510,31 +510,31 @@
       roToggle.classList.toggle('hidden', TRIP.sample || TRIP.role !== 'o');
       roToggle.textContent = TRIP.readonly ? '🔓 잠금 해제' : '🔒 읽기 전용으로 잠그기';
 
-      // "✏️ 편집하기": 열람자이고(비샘플·비읽기전용) 편집 PIN이 설정돼 있을 때. 눌러서 PIN 입력 → 편집 모드.
+      // "✏️ 편집하기": 열람자이고(비샘플·비읽기전용) 편집 비밀번호이 설정돼 있을 때. 눌러서 PIN 입력 → 편집 모드.
       $('edit-unlock').classList.toggle('hidden', !(TRIP.role === 'v' && !TRIP.readonly && TRIP.has_edit_pin));
-      // "🔑 편집 PIN": 편집 세션(소유자)에게 — 동행자에게 공유할 편집 PIN을 설정/변경.
+      // "🔑 편집 비밀번호": 편집 세션(소유자)에게 — 동행자에게 공유할 편집 비밀번호을 설정/변경.
       $('edit-setpin').classList.toggle('hidden', TRIP.sample || TRIP.role !== 'o');
-      $('edit-setpin').textContent = TRIP.has_edit_pin ? '🔑 편집 PIN 변경' : '🔑 편집 PIN 설정';
+      $('edit-setpin').textContent = TRIP.has_edit_pin ? '🔑 편집 비밀번호 변경' : '🔑 편집 비밀번호 설정';
 
       if (first) {
         const intro = $('qa-intro');
         if (TRIP.readonly) {
           intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 예시라 안 돼요. <strong>내 여행 카드를 만들면 수정도 할 수 있어요.</strong>';
         } else if (TRIP.role === 'v') {
-          intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 안 돼요. <strong>편집하려면 편집 PIN으로 편집 모드를 켜세요.</strong>';
+          intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 안 돼요. <strong>편집하려면 편집 비밀번호으로 편집 모드를 켜세요.</strong>';
         }
       }
       applyQaLimitUi();
     }
 
-    // 편집 PIN 모달: mode 'unlock'(열람자가 PIN 입력→편집 모드) | 'set'(소유자가 PIN 설정/변경)
+    // 편집 비밀번호 모달: mode 'unlock'(열람자가 PIN 입력→편집 모드) | 'set'(소유자가 PIN 설정/변경)
     let editpinMode = 'unlock';
     function openEditPin(mode) {
       editpinMode = mode;
-      $('editpin-title').textContent = mode === 'set' ? '🔑 편집 PIN 설정' : '✏️ 편집 모드 켜기';
+      $('editpin-title').textContent = mode === 'set' ? '🔑 편집 비밀번호 설정' : '✏️ 편집 모드 켜기';
       $('editpin-desc').textContent = mode === 'set'
-        ? '동행자와 공유할 편집 PIN을 정하세요. 이 PIN을 아는 사람만 일정을 편집할 수 있어요. (4자 이상)'
-        : '편집 PIN을 입력하면 일정을 편집할 수 있어요.';
+        ? '동행자와 공유할 편집 비밀번호을 정하세요. 이 비밀번호를 아는 사람만 일정을 편집할 수 있어요. (4자 이상)'
+        : '편집 비밀번호을 입력하면 일정을 편집할 수 있어요.';
       $('editpin-input').value = '';
       $('editpin-err').classList.add('hidden');
       $('editpin-modal').classList.remove('hidden');
@@ -547,7 +547,7 @@
     $('editpin-cancel').onclick = closeEditPin;
     $('editpin-ok').onclick = async () => {
       const pin = $('editpin-input').value.trim();
-      if (pin.length < 4) { $('editpin-err').textContent = 'PIN은 4자 이상이에요.'; $('editpin-err').classList.remove('hidden'); return; }
+      if (pin.length < 4) { $('editpin-err').textContent = '편집 비밀번호는 4자 이상이에요.'; $('editpin-err').classList.remove('hidden'); return; }
       $('editpin-ok').disabled = true;
       try {
         const url = editpinMode === 'set' ? '/api/trip/set-edit-pin' : '/api/trip/unlock-edit';
@@ -556,7 +556,7 @@
         const d = await r.json().catch(() => ({}));
         if (!r.ok) { $('editpin-err').textContent = d.error || ('HTTP ' + r.status); $('editpin-err').classList.remove('hidden'); return; }
         closeEditPin();
-        if (editpinMode === 'set') { TRIP.has_edit_pin = true; alert('✅ 편집 PIN이 설정됐어요. 함께 편집할 사람에게 알려주세요.'); renderAll(false); }
+        if (editpinMode === 'set') { TRIP.has_edit_pin = true; alert('✅ 편집 비밀번호이 설정됐어요. 함께 편집할 사람에게 알려주세요.'); renderAll(false); }
         else { track('edit_unlocked'); lastJson = ''; await load(); }  // 편집 세션 쿠키 발급됨 → 다시 로드하면 role 'o'
       } catch (e) {
         $('editpin-err').textContent = e.message; $('editpin-err').classList.remove('hidden');
@@ -841,7 +841,7 @@
     async function crud(table, action, fields) {
       // 방어: 편집 버튼들은 CSS(body.ro)로 숨겨져 있지만, 혹시 모를 잘못된 호출에 대비해
       // 실행 단계에서도 한 번 더 막는다 — 서버(/api/data)도 권한 없으면 403을 주므로 최종 방어선은 서버.
-      if (!canEditClient) { alert(TRIP.readonly ? '읽기 전용 일정이에요' : '지금은 열람 모드예요 — 편집 PIN으로 편집 모드를 켜주세요'); return false; }
+      if (!canEditClient) { alert(TRIP.readonly ? '읽기 전용 일정이에요' : '지금은 열람 모드예요 — 편집 비밀번호으로 편집 모드를 켜주세요'); return false; }
       const r = await fetch('/api/data/' + table + '/' + action, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, ...fields }),
