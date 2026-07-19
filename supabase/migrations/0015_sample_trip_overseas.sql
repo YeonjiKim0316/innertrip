@@ -116,4 +116,25 @@ begin
     (sid, '편안하고 단정한 복장 (7일차 비엔나 음악회 관람 시 반바지/민소매 제한 권장)', false),
     (sid, '환전 (유로화 및 체코, 헝가리 현지 화폐 혹은 해외 결제 가능 카드)', false),
     (sid, '개인 세면도구 및 상비약', false);
+
+  -- 추억 모드 예시: 종료된 여행이라 '추억' 탭에 장소별 한줄 소감이 표시된다. 체험적 장소 위주로 예시 작성.
+  update public.places set review = '노란 궁전이 정말 웅장했어요. 정원 산책도 좋고 사진 명소!' where trip_id = sid and day = 2 and seq = 1;
+  update public.places set review = '야경이 최고였어요… 강 건너 국회의사당 불빛에 감탄. 부다페스트 온 이유!' where trip_id = sid and day = 2 and seq = 6;
+  update public.places set review = '내부 천장이 화려해서 한참 올려다봤어요.' where trip_id = sid and day = 3 and seq = 2;
+  update public.places set review = '굴라쉬 스프 따뜻하고 든든. 빵이랑 먹으니 딱이었어요.' where trip_id = sid and day = 3 and seq = 6;
+  update public.places set review = '필스너 생맥주 신선하고 스비치코바 소스 최고. 특식 강추!' where trip_id = sid and day = 4 and seq = 2;
+  update public.places set review = '언덕에서 내려다본 프라하 시내가 동화 같았어요.' where trip_id = sid and day = 4 and seq = 3;
+  update public.places set review = '다리 위 버스킹 들으며 걷는 낭만 그 자체.' where trip_id = sid and day = 4 and seq = 6;
+  update public.places set review = '성에서 본 붉은 지붕 마을이 그림엽서 같았어요.' where trip_id = sid and day = 5 and seq = 6;
+  update public.places set review = '돼지 정강이 요리 겉바속촉! 양 많아 둘이 하나로도 충분.' where trip_id = sid and day = 5 and seq = 8;
+  update public.places set review = '호수와 알프스 반영이 비현실적으로 예뻤어요. 아침 일찍 가길 잘했다.' where trip_id = sid and day = 6 and seq = 2;
+  update public.places set review = '푸니쿨라 타고 오르니 잘츠부르크 전경이 한눈에.' where trip_id = sid and day = 6 and seq = 8;
+  update public.places set review = '볼프강 호수 바람 맞으며 유람선, 힐링됐어요.' where trip_id = sid and day = 7 and seq = 3;
+  update public.places set review = '립이 부드럽고 양념 진해 맥주랑 최고 조합.' where trip_id = sid and day = 7 and seq = 6;
+  update public.places set review = '클림트 ''키스'' 실물 앞에서 한참 서 있었어요. 금빛이 압도적.' where trip_id = sid and day = 8 and seq = 1;
+
+  -- 전체 후기 (추억 모드 하단). 읽기전용에선 편집란은 숨지만 데이터로 보존.
+  update public.trips set meta = jsonb_build_object('review',
+    '8박 9일 알찬 동유럽 3국! 이동은 많았지만 도시마다 색이 달라 지루할 틈이 없었어요. 부다페스트 야경과 할슈타트가 특히 기억에 남아요. 다음엔 프라하만 며칠 더 있고 싶네요.')
+  where id = sid;
 end $$;
