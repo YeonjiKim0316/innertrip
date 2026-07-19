@@ -4,5 +4,5 @@ window.ENV = {
   KAKAO_JS_KEY: "b7fbfc64116f56e2ebea6b52efd8b513",  // 카카오 JavaScript 키 (플랫폼>Web 도메인 등록됨)
   SUPABASE_URL: "https://zwhizodbofecynhpxumb.supabase.co",   // https://<ref>.supabase.co (공개)
   SUPABASE_ANON: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp3aGl6b2Rib2ZlY3luaHB4dW1iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQyMzA1MjIsImV4cCI6MjA5OTgwNjUyMn0.IBpwqpbWkFY2eDw2Xu-Yi-CwTk764vKfRzqlWdCmdsk",  // Supabase 대시보드 > Settings > API > anon public 키 (공개 설계). SUPABASE_URL과 둘 다 있으면 trip.html이 Realtime broadcast를 구독해 실시간 동기화가 켜지고, 없으면 기존 폴링만 동작
-  GA4_ID: "",  // GA4 측정 ID G-XXXX — 넣으면 수집 시작
+  GA4_ID: "G-F4YLB2SN02",  // GA4 측정 ID — 수집 활성
 };
