@@ -12,7 +12,7 @@ export const onRequestGet: PagesFunction<SessEnv> = async ({ params, env, reques
 
   // 랜딩의 "완성 예시 구경하기"용 공개 샘플 트립 — 비밀번호 없이 읽기 열람 허용.
   // 편집은 /api/data가 세션을 요구하므로 익명 방문자는 볼 수만 있다. env로 교체 가능.
-  const SAMPLE_TOKEN = (env as any).SAMPLE_TRIP_TOKEN || 'cb1p9l67';
+  const SAMPLE_TOKEN = (env as any).SAMPLE_TRIP_TOKEN || 'sample01';
 
   // sandbox(미리보기)·공개 샘플은 공개, 그 외 paid는 세션 쿠키 필수
   if (!trip.is_sandbox && token !== SAMPLE_TOKEN) {
