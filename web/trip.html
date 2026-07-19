@@ -518,10 +518,14 @@
 
       if (first) {
         const intro = $('qa-intro');
-        if (TRIP.readonly) {
-          intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 예시라 안 돼요. <strong>내 여행 카드를 만들면 수정도 할 수 있어요.</strong>';
+        // 할 수 있는 것(질문·검색)을 앞세우고, 수정 제한 안내는 상황별로 짧게 뒤에 붙인다.
+        const help = '🔎 여행지 질문·주변 맛집·운영시간 검색을 해보세요!';
+        if (TRIP.sample) {
+          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">예시라 일정 수정은 안 돼요 — 내 카드를 만들면 수정도 할 수 있어요.</span>';
+        } else if (TRIP.readonly) {
+          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">읽기 전용 일정이라 수정은 안 돼요.</span>';
         } else if (TRIP.role === 'v') {
-          intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 안 돼요. <strong>편집하려면 편집 비밀번호으로 편집 모드를 켜세요.</strong>';
+          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">수정하려면 헤더의 ✏️ 편집하기에서 편집 비밀번호를 입력하세요.</span>';
         }
       }
       applyQaLimitUi();
