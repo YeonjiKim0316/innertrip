@@ -83,7 +83,7 @@
       <button data-tab="food" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">📌 장소</button>
       <button data-tab="fx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💱 환율</button>
       <button data-tab="wx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🌦 날씨</button>
-      <button data-tab="prep" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🧳 준비</button>
+      <button data-tab="prep" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">📝 메모</button>
       <button data-tab="budget" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💰 예산</button>
       <button data-tab="memory" class="tabbtn hidden grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🎞 추억</button>
     </nav>
@@ -139,6 +139,7 @@
       <div class="flex gap-2 mb-2 no-print">
         <input id="cand-q" placeholder="장소 검색해서 후보에 추가…" class="mt-input flex-1 min-w-0 px-3 py-2 text-sm">
         <button id="cand-search-btn" class="mt-btn mt-btn-primary px-4 text-sm shrink-0">🔍</button>
+        <button onclick="openEdit('places',{day:0})" class="mt-btn mt-btn-primary text-sm px-4 h-9 whitespace-nowrap shrink-0">➕ 직접</button>
       </div>
       <ul id="cand-results" class="hidden mt-card text-sm mb-3 divide-y divide-[#EEEEEE] no-print"></ul>
       <div id="cand-list" class="grid gap-3 sm:grid-cols-2"></div>
@@ -175,7 +176,7 @@
 
     <!-- 준비 -->
     <section data-sec="prep" class="sec hidden mt-4 mt-card p-4">
-      <h2 class="font-black text-lg mb-2">🧳 준비 체크리스트</h2>
+      <h2 class="font-black text-lg mb-2">📝 메모 체크리스트</h2>
       <div class="flex mb-3 gap-2 no-print">
         <input id="ck-input" placeholder="할 일 입력 후 추가…" class="mt-input flex-1 min-w-0 px-3 py-2">
         <input id="ck-assignee" placeholder="담당자(선택)" class="mt-input w-24 sm:w-28 px-2 py-2 text-sm">
@@ -808,21 +809,20 @@
     }
     $('cand-search-btn').onclick = searchCandidate;
     candQ.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchCandidate(); } });
-    candResUl.addEventListener('click', async (e) => {
+    candResUl.addEventListener('click', (e) => {
       const btn = e.target.closest('.cand-add-btn');
       if (!btn) return;
       const it = (candResUl._items || [])[Number(btn.dataset.i)];
       if (!it) return;
-      btn.disabled = true;
-      const ok = await crud('places', 'create', { day: 0, name: it.name, lat: it.lat, lng: it.lng, kind: 'etc' });
-      if (ok) { candResUl.classList.add('hidden'); candResUl.innerHTML = ''; candQ.value = ''; }
-      else btn.disabled = false;
+      candResUl.classList.add('hidden'); candResUl.innerHTML = ''; candQ.value = '';
+      // 바로 저장하지 않고 편집 모달을 거쳐 메모(왜 후보인지)·종류를 채울 수 있게 한다.
+      openEdit('places', { name: it.name, lat: it.lat, lng: it.lng, kind: 'etc', day: 0 });
     });
 
     // ── 편집 모달
     const FIELDS = {
       places: [
-        { k:'name', label:'이름', req:1 }, { k:'day', label:'Day', type:'number' }, { k:'seq', label:'순서', type:'number' },
+        { k:'name', label:'이름', req:1 }, { k:'day', label:'Day (0 = 후보 · 장소 탭에 표시)', type:'number' }, { k:'seq', label:'순서', type:'number' },
         { k:'kind', label:'종류', type:'select', opts:['hotel','activity','food','sight','transport','etc'] },
         { k:'time', label:'시간' }, { k:'memo', label:'메모' },
         { k:'address', label:'주소 (선택 — 입력하면 저장 시 위치를 자동으로 찾아요)' },
@@ -842,7 +842,8 @@
     let editState = null;
     window.openEdit = (table, row) => {
       editState = { table, id: row.id ?? null, extra: { lat: row.lat, lng: row.lng } };
-      $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + TABLE_LABEL[table];
+      const isCandidate = table === 'places' && Number(row.day) === 0;
+      $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + (isCandidate ? '후보 장소' : TABLE_LABEL[table]);
       $('modal-fields').innerHTML = FIELDS[table].map((f) => {
         const v = row[f.k] == null ? '' : String(row[f.k]);
         let input;
