@@ -277,10 +277,15 @@ export async function geocodeOne(
   const area = destination.replace(/,?\s*(대한민국|한국|South Korea|Korea)\s*$/i, '').trim();
   const clean = cleanPlaceName(name);
 
+  // 지역 반경 가드 판정: 목적지 중심에서 MAX_REGION_KM 초과면 동명 타지역 오매칭. 출발지/교통(TRANSIT)·중심없음은 예외.
+  const outOfRegion = (c: Coord) => !!center && !TRANSIT_NAME_RE.test(name) && distanceKm(c, center) > MAX_REGION_KM;
+
   const key = cacheKey(clean, destination);
   const cached = await cacheLookup(db, cache, key);
   if (cached === 'miss') return null;
-  if (cached) return cached;
+  // 캐시 히트도 지역 가드를 통과해야 한다 — 가드 배포 전 오염된(타지역) 캐시가 그대로 반환되던 버그 방지.
+  // 오염 캐시면 return하지 않고 아래로 내려가 다시 검색한다(재검색도 타지역이면 가드가 null로 만들어 '위치 미확인'이 됨).
+  if (cached && !outOfRegion(cached)) return cached;
 
   let result: Coord | null = null;
   let provider = '';
@@ -350,7 +355,7 @@ export async function geocodeOne(
   // 장소로의 오매칭으로 보고 버린다(엉뚱한 핀보다 "위치 미확인"이 낫다). 출발지/집결지/교통
   // 관련 장소(TRANSIT_NAME_RE)는 목적지 반경 밖이 정상이므로 예외로 스킵한다. center가 없으면
   // (geocodeArea 실패 등) 바운드할 기준이 없으니 가드 자체를 스킵한다. 국내·해외 모두 적용.
-  if (result && center && !TRANSIT_NAME_RE.test(name) && distanceKm(result, center) > MAX_REGION_KM) {
+  if (result && outOfRegion(result)) {
     result = null;
     provider = '';
     // 오매칭 배제는 "장소가 실제로 없다"는 진짜 실패와 다르다 — 재시도 여지가 있으니
