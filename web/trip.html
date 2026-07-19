@@ -518,14 +518,15 @@
 
       if (first) {
         const intro = $('qa-intro');
-        // 할 수 있는 것(질문·검색)을 앞세우고, 수정 제한 안내는 상황별로 짧게 뒤에 붙인다.
-        const help = '🔎 여행지 질문·주변 맛집·운영시간 검색을 해보세요!';
+        // 할 수 있는 것(질문·검색)을 앞세우고 예시 질문을 보여준 뒤, 수정 제한 안내를 상황별로 짧게 붙인다.
+        const help = '🔎 여행지 질문·주변 맛집·운영시간 검색을 해보세요!'
+          + '<br><span class="text-xs text-[#757575]">예: "성류굴 운영시간 알려줘", "숙소 근처 맛집 추천", "이 근처 가볼만한 곳"</span>';
         if (TRIP.sample) {
-          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">예시라 일정 수정은 안 돼요 — 내 카드를 만들면 수정도 할 수 있어요.</span>';
+          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">· 예시라 일정 수정은 안 돼요 — 내 카드를 만들면 수정도 할 수 있어요.</span>';
         } else if (TRIP.readonly) {
-          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">읽기 전용 일정이라 수정은 안 돼요.</span>';
+          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">· 읽기 전용 일정이라 수정은 안 돼요.</span>';
         } else if (TRIP.role === 'v') {
-          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">수정하려면 헤더의 ✏️ 편집하기에서 편집 비밀번호를 입력하세요.</span>';
+          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">· 수정하려면 헤더의 ✏️ 편집하기에서 편집 비밀번호를 입력하세요.</span>';
         }
       }
       applyQaLimitUi();
