@@ -58,6 +58,7 @@
 
       <div class="mt-4 relative">
         <button id="copy-btn" class="absolute top-2 right-2 mt-btn mt-btn-outline text-xs px-3 py-1.5">예시 복사</button>
+        <p id="copy-btn-manual" class="hidden absolute top-9 right-2 text-xs text-[#757575]">자동 복사가 안 돼요 — 아래 예시를 직접 선택해 복사하세요</p>
         <pre id="md-example" class="bg-[#FAFAFA] border border-[#EEEEEE] rounded-[12px] p-3 pt-12 text-xs overflow-x-auto whitespace-pre">---
 title: 설악산 단풍 트레킹 (10/24~25)
 destination: 강원도 속초·설악산
@@ -100,18 +101,28 @@ people: 참가자 18명 + 인솔 2명
     </p>
   </main>
 
-  <script>
+  <script type="module">
+    import { shareOrCopy } from './render-helpers.mjs';
     document.getElementById('copy-btn').onclick = async (e) => {
       const text = document.getElementById('md-example').textContent;
-      try {
-        await navigator.clipboard.writeText(text);
-        const btn = e.target;
-        const orig = btn.textContent;
-        btn.textContent = '복사됨!';
-        setTimeout(() => { btn.textContent = orig; }, 1500);
-      } catch (err) {
-        alert('복사에 실패했어요. 직접 선택해 복사해주세요.');
-      }
+      const btn = e.target;
+      const orig = btn.textContent;
+      document.getElementById('copy-btn-manual').classList.add('hidden');
+      await shareOrCopy(text, (status) => {
+        if (status === 'copied') {
+          btn.textContent = '복사됨!';
+          setTimeout(() => { btn.textContent = orig; }, 1500);
+        } else if (status === 'manual') {
+          document.getElementById('copy-btn-manual').classList.remove('hidden');
+          // 자동 복사가 모두 실패한 최후의 경우: 예시 텍스트를 선택해 둬 바로 길게 눌러 복사할 수 있게 함
+          const pre = document.getElementById('md-example');
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      });
     };
   </script>
 </body>

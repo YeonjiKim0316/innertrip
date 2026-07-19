@@ -42,6 +42,7 @@
     <div id="issued-box" class="hidden mt-card p-4 mt-2 space-y-2">
       <div class="bg-[#FAFAFA] rounded-[8px] p-3 text-sm break-all" id="issued-url"></div>
       <button id="issued-copy" class="mt-btn mt-btn-primary w-full py-2">📋 링크 복사</button>
+      <p id="issued-copy-manual" class="hidden text-xs text-[#757575]">자동 복사가 안 돼요 — 위 상자의 글자를 길게 눌러 직접 복사하세요</p>
     </div>
 
     <section id="itinerary" class="mt-4 space-y-4"></section>
@@ -80,6 +81,7 @@
 
   <script type="module">
     import { createTripMap } from './map-adapter.mjs';
+    import { shareOrCopy } from './render-helpers.mjs';
     const DAY_COLORS = ['#d97706','#0891b2','#7c3aed','#dc2626','#059669','#db2777','#2563eb'];
     const KIND_ICON = { hotel:'🏨', activity:'🎢', food:'🍽', sight:'📷', transport:'🚐', etc:'📍' };
     const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -295,12 +297,14 @@
         const copyBtn = document.getElementById('issued-copy');
         if (navigator.share) copyBtn.textContent = '📤 카톡·메시지로 공유';
         copyBtn.onclick = async () => {
-          if (navigator.share) {
-            try { await navigator.share({ text: '🧳 우리 여행 카드가 발급됐어요!\n' + setupUrl }); } catch {}
-          } else {
-            navigator.clipboard.writeText(setupUrl);
-            copyBtn.textContent = '✅ 복사됨!';
-          }
+          document.getElementById('issued-copy-manual').classList.add('hidden');
+          await shareOrCopy('🧳 우리 여행 카드가 발급됐어요!\n' + setupUrl, (status) => {
+            if (status === 'copied') {
+              copyBtn.textContent = '✅ 복사됨!';
+            } else if (status === 'manual') {
+              document.getElementById('issued-copy-manual').classList.remove('hidden');
+            }
+          });
         };
       }
     }

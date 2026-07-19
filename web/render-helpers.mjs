@@ -70,3 +70,40 @@ export function escapeHtml(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+
+// 카카오톡 등 인앱 브라우저(WebView) 감지 — beforeinstallprompt가 안 뜨고 홈 화면 추가 메뉴가
+// 없어 A2HS 안내를 바꿔야 하는 대상. ua 인자는 테스트용(node엔 navigator가 없음), 브라우저에선 생략.
+export function isInAppBrowser(ua) {
+  const s = String(ua ?? (typeof navigator !== "undefined" ? navigator.userAgent : "") ?? "");
+  return /kakaotalk|instagram|line|fban|fbav|naver/i.test(s);
+}
+
+// 공유 버튼 공용 로직: navigator.share → Clipboard API → execCommand('copy') → 수동 노출 순으로
+// 폴백한다. 인앱 WebView는 navigator.share가 없고 clipboard.writeText도 보안컨텍스트/권한 문제로
+// throw하거나 조용히 실패할 수 있어(공유가 핵심 루프이므로) 3중 폴백이 필요하다.
+// onCopied('copied')  — 복사 성공, 토스트 등으로 알리면 됨
+// onCopied('manual', text) — 자동 복사 전부 실패, 호출부가 text를 선택 가능한 UI로 노출해야 함
+export async function shareOrCopy(text, onCopied) {
+  if (typeof navigator !== "undefined" && navigator.share) {
+    try { await navigator.share({ text }); return; } catch (e) { /* 취소/실패 시 복사로 폴백 */ }
+  }
+  // 1) Clipboard API 시도
+  try {
+    await navigator.clipboard.writeText(text);
+    onCopied && onCopied("copied");
+    return;
+  } catch { /* 다음 폴백으로 */ }
+  // 2) execCommand 폴백 (구형/제한된 인앱 WebView)
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    if (ok) { onCopied && onCopied("copied"); return; }
+  } catch { /* 다음 폴백으로 */ }
+  // 3) 최후: 호출부가 텍스트를 선택/길게 눌러 복사 가능한 형태로 화면에 노출
+  onCopied && onCopied("manual", text);
+}

@@ -34,11 +34,13 @@
       <p class="font-black text-lg">✅ 준비 끝! 가족·친구에게 공유하세요</p>
       <div class="bg-[#FAFAFA] rounded-[8px] p-3 text-sm break-all" id="share-url"></div>
       <button id="copy" class="mt-btn mt-btn-primary w-full py-3">📋 공유 문구 복사</button>
+      <p id="copy-manual" class="hidden text-xs text-[#757575]">자동 복사가 안 돼요 — 위 상자의 글자를 길게 눌러 직접 복사하세요</p>
       <a id="go" href="#" class="mt-btn block text-center w-full bg-emerald-700 hover:bg-emerald-600 text-white font-black py-3">대시보드로 이동 →</a>
       <p class="text-xs text-[#757575]">비밀번호는 다시 보여드리지 않아요. 카톡 등으로 바로 공유해두세요.</p>
     </div>
   </main>
-  <script>
+  <script type="module">
+    import { shareOrCopy } from './render-helpers.mjs';
     const token = new URLSearchParams(location.search).get('t');
     if (!token) location.href = '/';
     const $ = (id) => document.getElementById(id);
@@ -61,12 +63,14 @@
       if (navigator.share) $('copy').textContent = '📤 카톡·메시지로 공유';
       $('copy').onclick = async () => {
         const text = '🧳 우리 여행 일정표예요!\n' + url + '\n비밀번호: ' + pw;
-        if (navigator.share) {
-          try { await navigator.share({ text }); } catch {}
-        } else {
-          navigator.clipboard.writeText(text);
-          $('copy').textContent = '✅ 복사됨!';
-        }
+        $('copy-manual').classList.add('hidden');
+        await shareOrCopy(text, (status) => {
+          if (status === 'copied') {
+            $('copy').textContent = '✅ 복사됨!';
+          } else if (status === 'manual') {
+            $('copy-manual').classList.remove('hidden');
+          }
+        });
       };
       track('tutorial_complete');
       $('f').classList.add('hidden');

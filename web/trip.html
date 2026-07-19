@@ -84,6 +84,10 @@
             <button id="share" class="mt-btn mt-btn-primary text-sm px-3 py-2 whitespace-nowrap">📋 링크 복사</button>
             <button id="btn-print" onclick="window.print()" class="mt-btn mt-btn-outline text-sm px-3 py-2 whitespace-nowrap">🖨 인쇄</button>
           </div>
+          <div id="share-manual" class="hidden w-full sm:max-w-xs">
+            <p class="text-xs text-[#757575] mb-1">자동 복사가 안 돼요 — 아래 링크를 길게 눌러 직접 복사하세요</p>
+            <input id="share-manual-input" readonly class="mt-input w-full px-2 py-1.5 text-xs" onclick="this.select()">
+          </div>
           <div class="flex flex-wrap items-center justify-end gap-2">
             <p id="online" class="text-xs text-[#757575] whitespace-nowrap" aria-live="polite"></p>
             <button id="btn-pw" class="text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap">🔒 비밀번호 변경</button>
@@ -300,7 +304,7 @@
   </div>
 
   <script type="module">
-    import { groupByDay, formatWon, dayMeta, budgetTotal, placeHasCoords, mapsSearchUrl, placeMapUrl, escapeHtml as esc } from './render-helpers.mjs';
+    import { groupByDay, formatWon, dayMeta, budgetTotal, placeHasCoords, mapsSearchUrl, placeMapUrl, escapeHtml as esc, shareOrCopy, isInAppBrowser } from './render-helpers.mjs';
     import { placeFormToPayload, budgetFormToPayload } from './edit-helpers.mjs';
     import { createTripMap } from './map-adapter.mjs';
 
@@ -1309,13 +1313,17 @@
     if (navigator.share) $('share').textContent = '📤 공유';
     $('share').onclick = async () => {
       const text = location.origin + '/t/' + token;
-      if (navigator.share) {
-        try { await navigator.share({ text }); } catch {}
-      } else {
-        navigator.clipboard.writeText(text);
-        $('share').textContent = '✅ 복사됨';
-        setTimeout(() => { $('share').textContent = '📋 링크 복사'; }, 1500);
-      }
+      $('share-manual').classList.add('hidden');
+      await shareOrCopy(text, (status, manualText) => {
+        if (status === 'copied') {
+          $('share').textContent = '✅ 복사됨';
+          setTimeout(() => { $('share').textContent = navigator.share ? '📤 공유' : '📋 링크 복사'; }, 1500);
+        } else if (status === 'manual') {
+          $('share-manual-input').value = manualText;
+          $('share-manual').classList.remove('hidden');
+          $('share-manual-input').select();
+        }
+      });
     };
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
@@ -1340,7 +1348,15 @@
         if (mark) localStorage.setItem(KEY, '1');
       }
       $('pwa-close').onclick = () => { track('a2hs_banner', { action: 'close' }); hideBanner(true); };
-      if (isIos) {
+      // 카카오톡/인스타그램/라인/페이스북 등 인앱 WebView는 beforeinstallprompt가 뜨지 않고
+      // 브라우저 메뉴에 "홈 화면에 추가" 옵션 자체가 없어 "추가하기" 버튼이 동작하지 않는다.
+      // 안내만 하고 버튼은 숨긴 채, 우측 상단 메뉴에서 외부 브라우저로 열도록 유도한다.
+      if (isInAppBrowser()) {
+        $('pwa-banner-text').textContent = '📱 홈 화면에 추가하려면 우측 상단 메뉴(⋮ 또는 공유)에서 "다른 브라우저로 열기"를 선택하세요';
+        $('pwa-install').classList.add('hidden');
+        showBanner();
+        track('a2hs_banner', { action: 'inapp_shown' });
+      } else if (isIos) {
         $('pwa-banner-text').textContent = '📱 공유 버튼 → "홈 화면에 추가"를 눌러주세요';
         showBanner();
       } else {
