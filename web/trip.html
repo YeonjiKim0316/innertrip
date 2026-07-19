@@ -99,6 +99,7 @@
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2">
             <p id="online" class="text-xs text-[#757575] whitespace-nowrap" aria-live="polite"></p>
+            <button id="collab-toggle" class="hidden text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap"></button>
             <button id="ro-toggle" class="hidden text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap"></button>
             <button id="btn-pw" class="ro-hide text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap">🔒 비밀번호 변경</button>
           </div>
@@ -327,6 +328,10 @@
     function candidatePlaces(list) { return (list || []).filter(isCandidate); }
     function itineraryPlaces(list) { return (list || []).filter((p) => !isCandidate(p)); }
     let TRIP = {}, PLACES = [], BUDGET = [], CHECKLIST = [], curDay = 'all', curTab = 'plan';
+    // 편집 가능 여부(클라이언트 UX 판단용 — 서버가 최종 방어선): 읽기전용(샘플·여행사 잠금)이면 무조건 불가.
+    // 그 외엔 소유자(role==='o')이거나, 열람자(role==='v')라도 소유자가 "함께 편집"(collab)을 켰으면 가능.
+    // applyReadonlyUi()에서 매 렌더마다 갱신 — 순서상 !TRIP.readonly가 먼저라 readonly가 collab보다 항상 우선한다.
+    let canEditClient = false;
     let lastJson = '';
     let editingTitle = false;
     let fixTargetId = null;
@@ -475,26 +480,56 @@
     // ── 읽기전용(샘플·여행사 일정표 잠금) UI 반영: 배지·body.ro 클래스(CSS로 편집 컨트롤 일괄 숨김)·
     // 소유자용 잠금 토글(비샘플에만 노출) · AI 가이드 첫 안내 문구 · 샘플 3회 제한 UI.
     function applyReadonlyUi(first) {
-      document.body.classList.toggle('ro', !!TRIP.readonly);
+      // 편집 가능: 읽기전용 아님 + (소유자 or 함께편집 켜짐). body.ro는 편집 컨트롤 일괄 숨김 CSS를 담당.
+      canEditClient = !TRIP.readonly && (TRIP.role === 'o' || TRIP.collab === true);
+      document.body.classList.toggle('ro', !canEditClient);
       const badge = $('ro-badge');
       if (TRIP.sample) { badge.textContent = '👀 예시'; badge.classList.remove('hidden'); }
       else if (TRIP.readonly) { badge.textContent = '🔒 읽기 전용'; badge.classList.remove('hidden'); }
+      else if (TRIP.role === 'v' && !TRIP.collab) { badge.textContent = '👀 열람 모드'; badge.classList.remove('hidden'); }
+      else if (TRIP.role === 'v' && TRIP.collab) { badge.textContent = '✏️ 함께 편집 중'; badge.classList.remove('hidden'); }
       else badge.classList.add('hidden');
 
-      // 소유자(=세션으로 접속한 비샘플 trip)에게만 잠금 토글 노출. 실제 on/off는 update-info가
-      // 세션 필요(401)로 막아주므로, 샘플만 아니면 후보로 보고 노출한다.
+      // 읽기전용 잠금 토글·함께편집 토글: 소유자(role==='o')에게만.
       const roToggle = $('ro-toggle');
-      roToggle.classList.toggle('hidden', !!TRIP.sample);
+      roToggle.classList.toggle('hidden', TRIP.sample || TRIP.role !== 'o');
       roToggle.textContent = TRIP.readonly ? '🔓 잠금 해제' : '🔒 읽기 전용으로 잠그기';
+
+      const collabToggle = $('collab-toggle');
+      collabToggle.classList.toggle('hidden', TRIP.sample || TRIP.role !== 'o' || TRIP.readonly);
+      collabToggle.textContent = TRIP.collab ? '👥 함께 편집 켜짐' : '🔒 나만 편집';
+      collabToggle.title = TRIP.collab ? '동행자도 편집 가능 — 눌러서 끄기' : '동행자는 열람만 — 눌러서 켜기';
 
       if (first) {
         const intro = $('qa-intro');
         if (TRIP.readonly) {
           intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 예시라 안 돼요. <strong>내 여행 카드를 만들면 수정도 할 수 있어요.</strong>';
+        } else if (TRIP.role === 'v' && !TRIP.collab) {
+          intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 안 돼요. <strong>소유자가 \'함께 편집\'을 켜면 수정할 수 있어요.</strong>';
         }
       }
       applyQaLimitUi();
     }
+    $('collab-toggle').onclick = async () => {
+      const next = !TRIP.collab;
+      $('collab-toggle').disabled = true;
+      try {
+        const r = await fetch('/api/trip/update-info', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, collab: next }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert(d.error || 'HTTP ' + r.status); return; }
+        TRIP.collab = d.collab;
+        track('collab_toggled', { collab: TRIP.collab });
+        lastJson = '';
+        renderAll(false);
+      } catch (e) {
+        alert('❌ ' + e.message);
+      } finally {
+        $('collab-toggle').disabled = false;
+      }
+    };
     $('ro-toggle').onclick = async () => {
       const next = !TRIP.readonly;
       $('ro-toggle').disabled = true;
@@ -729,7 +764,7 @@
         : '<p class="text-sm text-[#757575]">일정이 없어요.</p>';
     }
     $('memory-timeline').addEventListener('click', async (e) => {
-      if (TRIP.readonly) return; // 방어: 소감 입력 버튼들은 CSS로 숨겨져 있음
+      if (!canEditClient) return; // 방어: 소감 입력 버튼들은 CSS로 숨겨져 있음
       const editBtn = e.target.closest('.memory-review-edit');
       if (editBtn) { memoryEditingPlaceId = editBtn.dataset.id; renderMemory(); return; }
       const cancelBtn = e.target.closest('.memory-review-cancel');
@@ -746,7 +781,7 @@
       }
     });
     $('memory-review-save').onclick = async () => {
-      if (TRIP.readonly) return;
+      if (!canEditClient) return;
       const review = $('memory-review').value.trim();
       $('memory-review-save').disabled = true;
       try {
@@ -771,8 +806,8 @@
     // ── CRUD 공용
     async function crud(table, action, fields) {
       // 방어: 편집 버튼들은 CSS(body.ro)로 숨겨져 있지만, 혹시 모를 잘못된 호출에 대비해
-      // 실행 단계에서도 한 번 더 막는다 — 서버(/api/data)도 readonly면 403을 주므로 최종 방어선은 서버.
-      if (TRIP.readonly) { alert('읽기 전용 일정이에요'); return false; }
+      // 실행 단계에서도 한 번 더 막는다 — 서버(/api/data)도 권한 없으면 403을 주므로 최종 방어선은 서버.
+      if (!canEditClient) { alert(TRIP.readonly ? '읽기 전용 일정이에요' : '지금은 열람 모드예요 — 소유자가 함께 편집을 켜야 수정할 수 있어요'); return false; }
       const r = await fetch('/api/data/' + table + '/' + action, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, ...fields }),
@@ -822,7 +857,7 @@
       if (mv) { await movePlace(mv.dataset.id, mv.dataset.move); return; }
       const fx = e.target.closest('.fix-loc');
       if (fx) {
-        if (TRIP.readonly) return;
+        if (!canEditClient) return;
         fixTargetId = fx.dataset.id;
         showTab('plan');
         const pq = $('place-q');
@@ -857,8 +892,8 @@
       const term = q.value.trim();
       applyPlaceSearchFilter(term);  // 일정 카드 필터는 즉시(디바운스 없이) 반영 — 이미 로드된 PLACES 대상 로컬 매칭
       clearTimeout(searchTimer);
-      // 읽기전용: 외부 검색 결과로 새 장소를 "추가"하는 흐름 자체를 막는다 (일정 내 필터링은 위에서 이미 반영됨)
-      if (TRIP.readonly) { resUl.classList.add('hidden'); return; }
+      // 편집 불가(읽기전용·열람자): 외부 검색 결과로 새 장소를 "추가"하는 흐름 자체를 막는다 (일정 내 필터링은 위에서 이미 반영됨)
+      if (!canEditClient) { resUl.classList.add('hidden'); return; }
       if (term.length < 2) { resUl.classList.add('hidden'); return; }
       searchTimer = setTimeout(async () => {
         const r = await fetch('/api/search-place', {
@@ -954,7 +989,7 @@
     }
     let editState = null;
     window.openEdit = (table, row) => {
-      if (TRIP.readonly) return; // 방어: ➕직접/✏️편집 버튼은 숨겨져 있지만 호출 경로 전체를 한 곳에서 막는다
+      if (!canEditClient) return; // 방어: ➕직접/✏️편집 버튼은 숨겨져 있지만 호출 경로 전체를 한 곳에서 막는다
       editState = { table, id: row.id ?? null, extra: { lat: row.lat, lng: row.lng } };
       const isCandidate = table === 'places' && Number(row.day) === 0;
       $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + (isCandidate ? '후보 장소' : TABLE_LABEL[table]);
@@ -1477,7 +1512,7 @@
       $('pw-new').value = ''; $('pw-new2').value = ''; $('pw-err').classList.add('hidden');
     };
     $('btn-pw').onclick = () => {
-      if (TRIP.readonly) return;
+      if (!canEditClient) return;
       $('pw-err').classList.add('hidden');
       $('pw-modal').classList.remove('hidden'); $('pw-modal').classList.add('flex');
       $('pw-new').focus();
@@ -1535,7 +1570,7 @@
       else if (e.key === 'Escape') { e.preventDefault(); closeTitleEdit(); }
     });
     $('title-save').onclick = async () => {
-      if (TRIP.readonly) return;
+      if (!canEditClient) return;
       const title = $('title-input').value.trim();
       if (title.length < 1 || title.length > 80) return alert('제목은 1~80자로 입력해주세요');
       $('title-save').disabled = true;
