@@ -65,6 +65,7 @@
                 <th class="p-2 font-bold">상태</th>
                 <th class="p-2 font-bold">만료일</th>
                 <th class="p-2 font-bold">생성일</th>
+                <th class="p-2 font-bold">마지막 접속</th>
                 <th class="p-2 font-bold">관리</th>
               </tr>
             </thead>
@@ -161,6 +162,20 @@
 
     function fmtDate(d) { return d ? new Date(d).toLocaleString('ko-KR') : '-'; }
 
+    function fmtRelative(d) {
+      if (!d) return '-';
+      const date = new Date(d);
+      const now = new Date();
+      const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+      const days = Math.round((startOf(now) - startOf(date)) / 86400000);
+      if (days <= 0) return '오늘';
+      if (days === 1) return '어제';
+      if (days < 7) return days + '일 전';
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const dd = String(date.getDate()).padStart(2, '0');
+      return mm + '-' + dd;
+    }
+
     function tripRow(t) {
       return '<tr data-token="' + esc(t.trip_token) + '" data-id="' + esc(t.id) + '">' +
         '<td class="p-2"><a class="text-[#FFC107] underline font-bold" href="/t/' + esc(t.trip_token) + '" target="_blank">' + esc(t.trip_token) + '</a></td>' +
@@ -170,6 +185,7 @@
         '<td class="p-2">' + statusBadge(t) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.expires_at) + '</td>' +
         '<td class="p-2 text-xs">' + fmtDate(t.created_at) + '</td>' +
+        '<td class="p-2 text-xs" title="' + esc(fmtDate(t.last_access)) + '">' + fmtRelative(t.last_access) + '</td>' +
         '<td class="p-2 whitespace-nowrap">' +
           (t.is_sandbox ? '<button class="issue-btn mt-btn mt-btn-primary text-xs px-2 py-1 mr-1">발급</button>' : '') +
           '<button class="ext-btn mt-btn mt-btn-outline text-xs px-2 py-1 mr-1">+30일</button>' +
@@ -185,7 +201,7 @@
       if (!r || r.error) return;
       window.__trips = r.trips || [];
       $('trip-rows').innerHTML = (r.trips || []).map(tripRow).join('') ||
-        '<tr><td class="p-3 text-[#757575]" colspan="7">결과 없음</td></tr>';
+        '<tr><td class="p-3 text-[#757575]" colspan="8">결과 없음</td></tr>';
     }
 
     async function loadAll() {

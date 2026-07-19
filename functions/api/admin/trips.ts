@@ -27,7 +27,23 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const { data, error } = await query;
   if (error) return json({ error: '조회 실패: ' + error.message }, 500);
-  return json({ trips: data || [] });
+
+  const trips = data || [];
+  const ids = trips.map((t: any) => t.id);
+  const lastAccessById = new Map<string, string>();
+  if (ids.length) {
+    const { data: sessions } = await db.from('trip_sessions')
+      .select('trip_id,last_seen').in('trip_id', ids);
+    for (const s of sessions || []) {
+      const prev = lastAccessById.get(s.trip_id);
+      if (!prev || s.last_seen > prev) lastAccessById.set(s.trip_id, s.last_seen);
+    }
+  }
+  for (const t of trips as any[]) {
+    t.last_access = lastAccessById.get(t.id) || null;
+  }
+
+  return json({ trips });
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
