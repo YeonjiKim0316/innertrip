@@ -49,8 +49,9 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     last_seen: new Date().toISOString(),
   }, { onConflict: 'trip_id,anon_session_id' });
 
+  // 비번 게이트로 입장 = 동행자(열람자). 편집은 소유자가 "함께 편집"을 켜야 가능.
   const exp = new Date(trip.expires_at);
-  const sess = await createSession(env.SESSION_SECRET, token, exp);
+  const sess = await createSession(env.SESSION_SECRET, token, exp, 'v');
   return new Response(JSON.stringify({ ok: true, token }), {
     status: 200,
     headers: {

@@ -23,9 +23,9 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   const { error } = await db.from('trips').update({ family_pw_hash: hash }).eq('id', trip.id);
   if (error) return json({ error: '저장 실패: ' + error.message }, 500);
 
-  // 설정자 본인은 바로 입장 — 세션 쿠키 발급
+  // 설정자 본인은 바로 입장 — 세션 쿠키 발급. 최초 비밀번호를 설정한 사람 = 소유자.
   const exp = new Date(trip.expires_at);
-  const sess = await createSession(env.SESSION_SECRET, token, exp);
+  const sess = await createSession(env.SESSION_SECRET, token, exp, 'o');
   return new Response(JSON.stringify({ ok: true, token }), {
     status: 200,
     headers: {

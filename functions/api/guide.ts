@@ -1,7 +1,7 @@
 // AI 가이드 — 결제된 trip의 대시보드 챗봇 겸 도구 호출 에이전트.
 // planner(일정 생성)와 다른 역할: 이미 있는 일정을 안내하고, 요청 시 직접 수정한다.
 import { admin, json, getLiveTrip } from '../lib/supa';
-import { requireTripSession, SessEnv } from '../lib/auth';
+import { requireTripSession, SessEnv, canEdit } from '../lib/auth';
 import { broadcastChange } from '../lib/realtime';
 import { callGeminiAgent, callGeminiSearch, GeminiTool } from '../lib/gemini';
 import { maskPii } from '../lib/pii';
@@ -147,7 +147,13 @@ const TOOLS: GeminiTool[] = [
   },
 ];
 
-function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[], readonly: boolean): string {
+// 편집 도구를 못 쓰는 이유 — 'readonly': 샘플/여행사 일정표(meta.readonly)라 전면 차단.
+// 'viewer': 열람자인데 소유자가 "함께 편집"을 안 켬. null: 편집 가능(도구 전부 제공).
+type EditBlockReason = 'readonly' | 'viewer' | null;
+
+function guidePrompt(
+  trip: any, places: any[], budget: any[], checklist: any[], editBlockReason: EditBlockReason,
+): string {
   // day===0은 일정이 아니라 '장소' 탭의 후보 목록 센티널 — 일정 줄과 섞이지 않도록 별도 섹션으로 분리
   const isCandidate = (p: any) => p.day !== null && p.day !== undefined && p.day !== '' && Number(p.day) === 0;
   const itinerary = places.filter((p) => !isCandidate(p));
@@ -159,12 +165,17 @@ function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[], 
   const budgetLines = budget.map((b) => `[id:${b.id}] ${b.item}: ${Number(b.amount).toLocaleString()}원${b.memo ? ' (' + b.memo + ')' : ''}`);
   const checklistLines = checklist.map((c) => `[id:${c.id}] ${c.done ? '[x]' : '[ ]'} ${c.text}`);
   const total = budget.reduce((s, b) => s + Number(b.amount || 0), 0);
-  const readonlyNotice = readonly
+  const blocked = editBlockReason !== null;
+  const readonlyNotice = editBlockReason === 'readonly'
     ? '\n## 안내 (중요)\n이 대시보드는 읽기 전용(예시/여행사 일정표)이에요. 장소 검색·질문 답변은 되지만 일정 수정은 되지 않아요. '
       + '**대시보드 수정은 본인 대시보드에서만 할 수 있어요.** 사용자가 수정을 요청하면 이 점을 안내하세요. '
       + '(수정 도구 자체가 제공되지 않으니 절대 수정했다고 말하지 마세요.)\n'
+    : editBlockReason === 'viewer'
+    ? '\n## 안내 (중요)\n지금은 열람 모드예요(소유자가 함께 편집을 켜면 수정할 수 있어요). 장소 검색·질문 답변은 되지만 일정 수정은 되지 않아요. '
+      + '**수정은 소유자에게 요청하세요.** 사용자가 수정을 요청하면 이 점을 안내하세요. '
+      + '(수정 도구 자체가 제공되지 않으니 절대 수정했다고 말하지 마세요.)\n'
     : '';
-  return `당신은 이 여행의 AI 가이드${readonly ? '' : ' 겸 편집 에이전트'}입니다. 아래 확정된 일정 정보로 질문에 답하${readonly ? '습니다' : '고, 요청 시 도구로 직접 일정을 수정합니다'}.
+  return `당신은 이 여행의 AI 가이드${blocked ? '' : ' 겸 편집 에이전트'}입니다. 아래 확정된 일정 정보로 질문에 답하${blocked ? '습니다' : '고, 요청 시 도구로 직접 일정을 수정합니다'}.
 
 ## 여행 정보
 제목: ${trip.title} / 목적지: ${trip.destination} / 기간: ${trip.start_date} ~ ${trip.end_date}
@@ -204,12 +215,13 @@ ${checklistLines.join('\n') || '(없음)'}
 const SEARCH_PLACE_LIMIT = 5;
 
 async function execTool(
-  db: any, trip: any, env: SessEnv, name: string, args: any, searchPlaceCount: { n: number }, readonly: boolean,
+  db: any, trip: any, env: SessEnv, name: string, args: any, searchPlaceCount: { n: number }, editBlocked: boolean,
 ): Promise<any> {
-  // 방어: readonly면 callGeminiAgent에 애초에 편집 도구를 넘기지 않지만(TOOLS 필터링),
-  // 혹시 모를 잘못된 호출에 대비해 실행 단계에서도 한 번 더 막는다 — 특히 sample은 공유 트립이라 오염되면 안 된다.
-  if (readonly && EDIT_TOOL_NAMES.has(name)) {
-    return { ok: false, error: '읽기 전용 일정이에요' };
+  // 방어: 편집이 막혀 있으면(readonly 또는 열람자+collab off) callGeminiAgent에 애초에 편집 도구를
+  // 넘기지 않지만(TOOLS 필터링), 혹시 모를 잘못된 호출에 대비해 실행 단계에서도 한 번 더 막는다 —
+  // 특히 sample은 공유 트립이라 오염되면 안 된다.
+  if (editBlocked && EDIT_TOOL_NAMES.has(name)) {
+    return { ok: false, error: '편집 권한이 없어요' };
   }
   try {
     switch (name) {
@@ -364,6 +376,10 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   }
 
   const readonly = isReadonlyTrip(trip, sample);
+  // sample은 세션이 없어 role이 존재하지 않음 — 열람자로 취급(readonly가 이미 true라 editAllowed는 어차피 false).
+  const role: 'o' | 'v' = sample ? 'v' : (trip._sessionRole === 'o' ? 'o' : 'v');
+  const editAllowed = !readonly && canEdit(trip, role);
+  const editBlockReason: 'readonly' | 'viewer' | null = editAllowed ? null : (readonly ? 'readonly' : 'viewer');
 
   const [{ data: places }, { data: budget }, { data: checklist }, { data: history }] = await Promise.all([
     db.from('places').select('*').eq('trip_id', trip.id).order('day').order('seq'),
@@ -378,8 +394,8 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   // 6건/500자로 제한: 이력이 길면 과거의 "말로만 답한" 텍스트 패턴을 흉내 내며 도구 호출을 생략하는 회귀가 있었다.
   const histMsgs = (history || []).reverse().map((h: any) => ({ role: h.role, content: String(h.content).slice(0, 500) }));
 
-  // 읽기전용(샘플/여행사 일정표)이면 편집 도구를 아예 빼서 모델이 수정할 수 없게 한다.
-  const tools = readonly ? TOOLS.filter((t) => !EDIT_TOOL_NAMES.has(t.name)) : TOOLS;
+  // 편집 불가(읽기전용이거나, 열람자인데 "함께 편집"이 꺼져 있음)면 편집 도구를 아예 빼서 모델이 수정할 수 없게 한다.
+  const tools = editAllowed ? TOOLS : TOOLS.filter((t) => !EDIT_TOOL_NAMES.has(t.name));
 
   let answer: string;
   let edited = false;
@@ -390,9 +406,9 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     const { text, toolCalls } = await callGeminiAgent(
       env.GEMINI_API_KEY,
       [...histMsgs, { role: 'user', content: question }],
-      guidePrompt(trip, places || [], budget || [], checklist || [], readonly),
+      guidePrompt(trip, places || [], budget || [], checklist || [], editBlockReason),
       tools,
-      (name, args) => execTool(db, trip, env, name, args, searchPlaceCount, readonly),
+      (name, args) => execTool(db, trip, env, name, args, searchPlaceCount, !editAllowed),
     );
     answer = text;
     // 조회성 도구(web_search, search_place)는 일정을 바꾸지 않으므로 편집으로 치지 않는다.

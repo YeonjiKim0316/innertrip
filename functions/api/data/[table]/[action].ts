@@ -1,7 +1,7 @@
 // 통합 CRUD: POST /api/data/{places|budget|checklist}/{create|update|delete}
 // body: { token, ...fields }  — trip_id는 절대 클라이언트에서 받지 않는다 (세션의 trip으로 강제)
 import { admin, json } from '../../../lib/supa';
-import { requireTripSession, SessEnv } from '../../../lib/auth';
+import { requireTripSession, SessEnv, canEdit } from '../../../lib/auth';
 import { broadcastChange } from '../../../lib/realtime';
 import { isReadonlyTrip } from '../../../lib/readonly';
 
@@ -57,6 +57,12 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ params, request, e
   // 여행사 일정표 등 소유자가 잠근(meta.readonly) trip은 정상 세션이 있어도 편집 거부.
   // 공개 샘플(sample)은 세션 자체가 없어 위 requireTripSession에서 이미 막히므로 여기 도달하지 않는다.
   if (isReadonlyTrip(trip, false)) return json({ error: '읽기 전용 일정이에요' }, 403);
+
+  // "함께 편집"(meta.collab) 게이트 — 기본은 소유자만 편집, 열람자는 소유자가 켜야 편집 가능.
+  const role = trip._sessionRole === 'o' ? 'o' : 'v';
+  if (!canEdit(trip, role)) {
+    return json({ error: '함께 편집이 꺼져 있어요. 소유자만 편집할 수 있어요.' }, 403);
+  }
 
   const db = admin(env);
 
