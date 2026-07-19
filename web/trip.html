@@ -954,7 +954,15 @@
         else setTimeout(() => candMap.relayout && candMap.relayout(), 60);
       }
     }
-    $('tabs').onclick = (e) => { const b = e.target.closest('.tabbtn'); if (b) showTab(b.dataset.tab); };
+    $('tabs').onclick = (e) => {
+      const b = e.target.closest('.tabbtn'); if (!b) return;
+      showTab(b.dataset.tab);
+      // 모바일(하단 탭)에서 탭을 고르면 헤더를 지나 본문 섹션 최상단으로 이동한다. 데스크톱은 그대로.
+      if (window.matchMedia('(max-width: 1023px)').matches) {
+        const panel = document.querySelector('.sec[data-sec="' + b.dataset.tab + '"]');
+        if (panel) requestAnimationFrame(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      }
+    };
 
     // ── 지도 (국내: 카카오 / 해외: 구글 — map-adapter.mjs)
     let tripMap = null;

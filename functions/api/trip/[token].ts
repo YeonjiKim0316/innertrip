@@ -11,11 +11,12 @@ export const onRequestGet: PagesFunction<SessEnv> = async ({ params, env, reques
   if (!trip) return json({ error: '만료되었거나 없는 trip' }, 404);
 
   // 랜딩의 "완성 예시 구경하기"용 공개 샘플 트립 — 비밀번호 없이 읽기 열람 허용.
-  // 편집은 /api/data가 세션을 요구하므로 익명 방문자는 볼 수만 있다. env로 교체 가능.
-  const SAMPLE_TOKEN = (env as any).SAMPLE_TRIP_TOKEN || 'sample01';
+  // 편집은 /api/data가 세션을 요구하므로 익명 방문자는 볼 수만 있다. env(쉼표구분)로 교체 가능.
+  // 국내(sample01)·국외(sample02) 두 샘플.
+  const SAMPLE_TOKENS = ((env as any).SAMPLE_TRIP_TOKENS || 'sample01,sample02').split(',');
 
   // sandbox(미리보기)·공개 샘플은 공개, 그 외 paid는 세션 쿠키 필수
-  if (!trip.is_sandbox && token !== SAMPLE_TOKEN) {
+  if (!trip.is_sandbox && !SAMPLE_TOKENS.includes(token)) {
     const sess = getCookie(request, sessionCookieName(token));
     const valid = await verifySession(env.SESSION_SECRET, sess);
     if (valid !== token) return json({ error: '입장이 필요해요', needAuth: true }, 401);
