@@ -3,6 +3,10 @@ import { Env, admin, json } from '../lib/supa';
 import { parseTripMd, validateTripMd } from '../lib/trip-md-parser.mjs';
 import { isDomestic } from '../lib/gemini';
 import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic } from '../lib/geocode';
+import { isRateLimited, clientIp, RateRule } from '../lib/ratelimit';
+
+// 비용 소진(DoS) 방어: sandbox 생성(뒤이은 지오코딩 fetch 다발 포함) 남발을 IP당으로 제한.
+const SANDBOX_IP_RULE: RateRule = { key: 'sandbox_md', windowSec: 3600, max: 20 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const body: any = await request.json().catch(() => null);
@@ -13,6 +17,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const data = parseTripMd(body.tripMd);
 
   const db = admin(env);
+
+  if (await isRateLimited(db, clientIp(request), SANDBOX_IP_RULE)) {
+    return json({ error: '요청이 많아 잠시 후 다시 시도해주세요.' }, 429);
+  }
+
   const { data: sb, error: sbErr } = await db.rpc('create_sandbox_trip');
   if (sbErr || !sb?.[0]) return json({ error: 'sandbox 생성 실패' }, 500);
   const { id: tripId, trip_token: token } = sb[0];

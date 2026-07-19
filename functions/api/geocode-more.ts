@@ -5,10 +5,13 @@ import { verifySession, getCookie, sessionCookieName } from '../lib/session';
 import { geocodeOne, geocodeArea, GeoBudget, isNonGeocodable, majorityDomestic } from '../lib/geocode';
 import { callGemini, isDomestic } from '../lib/gemini';
 import { broadcastChange } from '../lib/realtime';
+import { isRateLimited, clientIp, RateRule } from '../lib/ratelimit';
 
 interface SessEnv extends Env { SESSION_SECRET: string; }
 
 const PAGE_SIZE = 10;
+// 비용 소진(DoS) 방어: 좌표 보완 스윕은 fetch를 많이 유발하므로 IP당으로 제한.
+const GEOCODE_MORE_IP_RULE: RateRule = { key: 'geocode_more', windowSec: 3600, max: 60 };
 const TRANSLATE_SYSTEM_PROMPT =
   '여행지 명칭 번역가입니다. 각 한국어 장소명을 지도(OpenStreetMap)에서 검색 가능한 현지어 또는 영어 정식 명칭으로 바꾸세요. ' +
   '도시명이 포함되면 유지하세요. 출력은 JSON 배열만: [{"old":"...","new":"..."}]';
@@ -31,6 +34,11 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   }
 
   const db = admin(env);
+
+  if (await isRateLimited(db, clientIp(request), GEOCODE_MORE_IP_RULE)) {
+    return json({ error: '요청이 많아 잠시 후 다시 시도해주세요.' }, 429);
+  }
+
   const dest = trip.destination || '';
 
   // day/seq 순으로 안정 정렬 — 페이지가 매번 같은 순서를 가리키게 해서 앞 10곳만 무한 재시도되는 걸 막는다.
