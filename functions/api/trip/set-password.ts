@@ -34,9 +34,11 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   const { error } = await db.from('trips').update(patch).eq('id', trip.id);
   if (error) return json({ error: '저장 실패: ' + error.message }, 500);
 
-  // 설정자 본인은 바로 입장 — 세션 쿠키 발급. 최초 비밀번호를 설정한 사람 = 소유자.
+  // 세션 발급: 편집 비밀번호를 설정했다면 설정자 본인도 편집하려면 PIN을 입력해야 한다(role 'v').
+  // "편집 = 무조건 편집 비밀번호"를 일관되게 지켜 setup 직후 PIN 없이 편집되는 우회를 막는다.
+  // 편집 PIN을 아예 설정하지 않은 경우에만 설정자에게 편집 권한('o')을 줘서 잠금(편집 불가) 상태를 피한다.
   const exp = new Date(trip.expires_at);
-  const sess = await createSession(env.SESSION_SECRET, token, exp, 'o');
+  const sess = await createSession(env.SESSION_SECRET, token, exp, hasEditPin ? 'v' : 'o');
   return new Response(JSON.stringify({ ok: true, token }), {
     status: 200,
     headers: {
