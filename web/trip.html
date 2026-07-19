@@ -20,6 +20,12 @@
   <script src="config.js"></script>
   <script src="ga.js"></script>
   <style>
+    /* 하단 고정 탭 바(#tabs) 높이만큼 본문·플로팅 요소를 밀어올림. 실제 px는 JS(updateStickyOffsets)가
+       탭 바 실측 높이(safe-area 포함)로 채우고, 아래 값은 JS 실행 전 최초 페인트용 대략치. */
+    main { padding-bottom: calc(var(--tabs-bar-h, 56px) + 1rem); }
+    #chatbot-wrap { bottom: calc(var(--tabs-bar-h, 56px) + 1rem); }
+    #chatbot-wrap.bottom-20 { bottom: calc(var(--tabs-bar-h, 56px) + 5rem); }
+    #pwa-banner { bottom: calc(var(--tabs-bar-h, 56px) + 0.75rem); }
     /* 인쇄: 일정(모든 DAY 펼침) → 예산 → 체크리스트 순으로, 상호작용 요소는 숨김 */
     @media print {
       body { background: #fff !important; }
@@ -39,11 +45,18 @@
   </style>
 </head>
 <body>
-  <main class="max-w-4xl mx-auto p-3 sm:p-6 pb-24">
+  <main class="max-w-4xl mx-auto p-3 sm:p-6">
     <header class="mt-card p-5">
-      <div class="flex flex-wrap sm:flex-nowrap justify-between items-start gap-3">
+      <div class="flex justify-between items-center gap-2">
+        <p class="text-xs text-[#757575]">🔗 InnerTrip</p>
+        <div class="mt-seg shrink-0" role="group" aria-label="글자 크기 조절">
+          <button id="font-minus" class="mt-seg-btn" aria-label="글자 작게">가-</button>
+          <span class="mt-seg-div" aria-hidden="true"></span>
+          <button id="font-plus" class="mt-seg-btn" aria-label="글자 크게">가+</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap sm:flex-nowrap justify-between items-start gap-3 mt-1">
         <div class="min-w-0 flex-1">
-          <p class="text-xs text-[#757575]">🔗 InnerTrip</p>
           <h1 id="h-title" class="text-2xl sm:text-3xl font-black inline break-words">불러오는 중…</h1>
           <button id="edit-title" class="ml-1 text-sm text-[#757575] hover:text-[#FFC107] align-middle" title="제목 편집">✏️</button>
           <div id="title-edit" class="hidden mt-1 flex items-center gap-1.5">
@@ -59,11 +72,6 @@
           <div class="flex flex-wrap items-center justify-end gap-2">
             <button id="share" class="mt-btn mt-btn-primary text-sm px-3 py-2 whitespace-nowrap">📋 링크 복사</button>
             <button id="btn-print" onclick="window.print()" class="mt-btn mt-btn-outline text-sm px-3 py-2 whitespace-nowrap">🖨 인쇄</button>
-            <div class="mt-seg shrink-0" role="group" aria-label="글자 크기 조절">
-              <button id="font-minus" class="mt-seg-btn" aria-label="글자 작게">가-</button>
-              <span class="mt-seg-div" aria-hidden="true"></span>
-              <button id="font-plus" class="mt-seg-btn" aria-label="글자 크게">가+</button>
-            </div>
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2">
             <p id="online" class="text-xs text-[#757575] whitespace-nowrap"></p>
@@ -78,20 +86,24 @@
     </header>
     <div id="offline-banner" class="hidden bg-stone-700 text-white text-xs text-center py-1.5 rounded-[12px] mt-2">📡 오프라인 — 마지막 저장본을 보여드리고 있어요. 편집은 연결 후에.</div>
 
-    <nav id="tabs" class="sticky top-0 z-40 flex overflow-x-auto text-xs sm:text-sm font-bold text-center mt-3 bg-[#FAFAFA]/95 backdrop-blur">
-      <button data-tab="plan" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b-2 border-[#FFC107] text-[#FFC107]">🗓 일정</button>
-      <button data-tab="food" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">📌 장소</button>
-      <button data-tab="fx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💱 환율</button>
-      <button data-tab="wx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🌦 날씨</button>
-      <button data-tab="prep" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">📝 메모</button>
-      <button data-tab="budget" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💰 예산</button>
-      <button data-tab="memory" class="tabbtn hidden grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🎞 추억</button>
+    <!-- 하단 고정 탭 바(모바일 네비게이션 스타일): #tabs가 화면 최하단에 고정, 안쪽 div는 main과 같은
+         max-w-4xl로 중앙 정렬해 데스크톱에서도 자연스럽게 보인다. safe-area는 #tabs 자체 padding으로 처리. -->
+    <nav id="tabs" class="fixed inset-x-0 bottom-0 z-50 bg-[#FAFAFA]/95 backdrop-blur border-t border-[#EEEEEE]" style="padding-bottom: env(safe-area-inset-bottom)">
+      <div class="max-w-4xl mx-auto flex overflow-x-auto text-xs sm:text-sm font-bold text-center">
+        <button data-tab="plan" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b-2 border-[#FFC107] text-[#FFC107]">🗓 일정</button>
+        <button data-tab="food" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">📌 장소</button>
+        <button data-tab="fx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💱 환율</button>
+        <button data-tab="wx" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🌦 날씨</button>
+        <button data-tab="prep" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">📝 메모</button>
+        <button data-tab="budget" class="tabbtn grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">💰 예산</button>
+        <button data-tab="memory" class="tabbtn hidden grow shrink-0 basis-0 min-w-[64px] whitespace-nowrap py-2.5 border-b border-[#EEEEEE] text-[#757575]">🎞 추억</button>
+      </div>
     </nav>
 
     <!-- 일정·지도 -->
     <section data-sec="plan" class="sec mt-4">
-      <!-- sticky 필터 줄: 탭 바 바로 아래에 고정 (top은 JS가 탭 바 실측 높이로 채움 — updateStickyOffsets) -->
-      <div id="plan-filter-row" class="sticky z-30 bg-[#FAFAFA]/95 backdrop-blur -mx-1 px-1 py-2 no-print" style="top: var(--sticky-tabs-h, 44px)">
+      <!-- sticky 필터 줄: 탭 바가 화면 하단으로 옮겨져 상단엔 더 이상 고정 요소가 없으므로 top-0으로 고정 -->
+      <div id="plan-filter-row" class="sticky top-0 z-30 bg-[#FAFAFA]/95 backdrop-blur -mx-1 px-1 py-2 no-print">
         <div class="flex flex-wrap items-center gap-2">
           <div class="relative shrink-0">
             <select id="day-filter" class="mt-input appearance-none rounded-full bg-white border-[#EEEEEE] font-semibold text-[#333333] h-9 pl-3 pr-7 text-sm cursor-pointer"></select>
@@ -110,7 +122,7 @@
       <!-- 모바일: 지도 위·sticky / 데스크톱(lg+): 우측 컬럼 sticky -->
       <div class="lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
         <!-- 지도: 모바일에선 order 상단 -->
-        <div id="map-wrap" class="sticky z-20 lg:order-2" style="top: var(--sticky-stack-h, 96px)">
+        <div id="map-wrap" class="sticky z-20 lg:order-2" style="top: var(--sticky-stack-h, 56px)">
           <div class="mt-card p-2 lg:p-4">
             <div class="flex justify-between items-center mb-1">
               <h2 class="font-black text-sm lg:text-lg">🗺 지도</h2>
@@ -264,7 +276,7 @@
         <button id="qa-close" class="text-white/80 hover:text-white text-xl leading-none">×</button>
       </div>
       <div id="qa-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-sm bg-[#FAFAFA]">
-        <div class="bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm inline-block">일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-[#757575]">예: "Day 2에 카페 추가해줘", "근처 맛집 검색"</span></div>
+        <div class="bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm inline-block">일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-[#757575]">예: "Day 2 오전에 숙소 근처 전망 좋은 카페 추가해줘", "숙소 근처 맛집 검색", "장소 간 이동 거리를 고려하여 순서를 최적화해"</span></div>
       </div>
       <div class="p-2 border-t border-[#EEEEEE] flex gap-2">
         <input id="qa-input" placeholder="질문 입력…" class="mt-input flex-1 min-w-0 px-3 py-2 text-sm">
@@ -373,18 +385,18 @@
       $('online').textContent = activeCount > 1 ? '👥 지금 ' + activeCount + '명' : '';
     }
 
-    // ── sticky 그룹(탭 바 + 필터 줄) 실측 높이 → CSS 변수로 배포
-    // 폰트 크기·이모지 렌더링에 따라 탭 바 높이가 브레이크포인트마다 달라져 하드코딩된 px로는
-    // 어긋나므로, 실제 렌더된 높이를 읽어 지도·day 헤더의 top 오프셋을 정확히 맞춘다.
+    // ── 탭 바(하단 고정) + 필터 줄(상단 고정) 실측 높이 → CSS 변수로 배포
+    // 폰트 크기·이모지 렌더링에 따라 실제 높이가 브레이크포인트마다 달라져 하드코딩된 px로는
+    // 어긋나므로, 실제 렌더된 높이를 읽어 본문 하단 여백·지도·day 헤더의 오프셋을 정확히 맞춘다.
+    // 탭 바는 이제 화면 하단에 고정되므로 --tabs-bar-h는 본문/플로팅 요소의 bottom 여백에 쓰이고,
+    // 필터 줄은 상단(top:0)에 고정되므로 --sticky-stack-h는 필터 줄 자체 높이만 반영한다.
     function updateStickyOffsets() {
       const tabsEl = $('tabs');
-      if (!tabsEl) return;
-      const tabsH = tabsEl.offsetHeight;
-      document.documentElement.style.setProperty('--sticky-tabs-h', tabsH + 'px');
+      if (tabsEl) document.documentElement.style.setProperty('--tabs-bar-h', tabsEl.offsetHeight + 'px');
       const filterRow = $('plan-filter-row');
       const planSec = filterRow && filterRow.closest('.sec');
       if (filterRow && planSec && !planSec.classList.contains('hidden')) {
-        document.documentElement.style.setProperty('--sticky-stack-h', (tabsH + filterRow.offsetHeight) + 'px');
+        document.documentElement.style.setProperty('--sticky-stack-h', filterRow.offsetHeight + 'px');
       }
     }
 
@@ -470,7 +482,7 @@
       $('itinerary').innerHTML = groups.length ? groups.map((g) => {
         const m = dayMeta(g.day);
         return '<div class="dayblock" data-day="' + (g.day ?? 'none') + '">' +
-          '<p class="font-black text-xl mb-2 lg:sticky lg:z-10 lg:bg-[#FAFAFA]/95 lg:backdrop-blur lg:py-1" style="color:' + m.color + ';top:var(--sticky-stack-h, 96px)">' + m.label + '</p>' +
+          '<p class="font-black text-xl mb-2 lg:sticky lg:z-10 lg:bg-[#FAFAFA]/95 lg:backdrop-blur lg:py-1" style="color:' + m.color + ';top:var(--sticky-stack-h, 56px)">' + m.label + '</p>' +
           g.items.map(placeCard).join('') + '</div>';
       }).join('') : '<p class="text-sm text-[#757575]">일정이 없어요. ➕ 장소로 추가하세요.</p>';
       // 검색어가 있으면(day 필터 무관 전체 매칭 뷰) 그 필터를 유지, 없으면 평소 day 필터로.
@@ -1037,14 +1049,16 @@
           '<div class="text-lg">' + wxEmoji(d.daily.weathercode[i]) + '</div>' +
           '<div class="font-bold">' + Math.round(d.daily.temperature_2m_min[i]) + '/' + Math.round(d.daily.temperature_2m_max[i]) + '°</div></div>').join('');
         $('wx-note').textContent = '';
-        renderHdrWx(d.daily, target.name);
+        renderHdrWx(d.daily);
       } catch { $('wx-note').textContent = '날씨를 불러오지 못했어요'; renderHdrWx(null); }
     }
 
     // ── 헤더 날씨 요약(오늘부터 3일) — loadWx가 받은 daily 데이터 재사용 (별도 fetch 없음)
-    function renderHdrWx(daily, targetName) {
+    // 헤더는 요약 칩만 보여주고 "○○ 기준" 같은 긴 라벨은 붙이지 않는다(글자 확대 시 레이아웃 깨짐 방지) —
+    // 기준 지역 라벨은 날씨 탭 상세(#wx-label)에서만 보여준다.
+    function renderHdrWx(daily) {
       const wx = $('hdr-wx');
-      if (!daily) { wx.innerHTML = '<span class="text-[#757575] text-xs shrink-0">🌦</span><span id="hdr-wx-label" class="text-[#757575] text-xs"></span>'; return; }
+      if (!daily) { wx.innerHTML = '<span class="text-[#757575] text-xs shrink-0">🌦</span>'; return; }
       const n = Math.min(3, daily.time.length);
       let html = '<span class="text-[#757575] text-xs shrink-0">🌦</span>';
       for (let i = 0; i < n; i++) {
@@ -1052,7 +1066,6 @@
         html += '<span class="bg-[#FAFAFA] border border-[#EEEEEE] rounded-[8px] px-2 py-1 whitespace-nowrap">' + Number(mm) + '/' + Number(dd) + ' ' + wxEmoji(daily.weathercode[i]) +
           ' ' + Math.round(daily.temperature_2m_min[i]) + '/' + Math.round(daily.temperature_2m_max[i]) + '°</span>';
       }
-      html += '<span id="hdr-wx-label" class="text-[#757575] text-xs">· ' + esc(targetName || '') + ' 기준</span>';
       wx.innerHTML = html;
     }
 
