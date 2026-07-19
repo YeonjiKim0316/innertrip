@@ -24,7 +24,10 @@ export function formatWon(n) {
   return Number.isFinite(v) ? v.toLocaleString("en-US") : "";
 }
 
-const DAY_COLORS = ["#4FC3F7", "#1565C0", "#7C3AED", "#2E7D32", "#EF6C00", "#0097A7", "#C2185B"];
+// a11y: 흰/연한 배경 위 텍스트·아이콘 색으로도 쓰이므로(day 헤더, seq 배지) 각 색은 흰색 대비
+// WCAG AA 큰 텍스트 기준(3:1) 이상을 만족해야 한다 — 원래 팔레트의 #4FC3F7(2.0:1)·#EF6C00(3.08:1,
+// 여유 없음)을 대비가 확보된 값으로 교체(#0288D1 3.86:1, #E65100 3.79:1), 나머지는 이미 통과.
+const DAY_COLORS = ["#0288D1", "#1565C0", "#7C3AED", "#2E7D32", "#E65100", "#0097A7", "#C2185B"];
 export function dayMeta(day) {
   if (day === null || day === undefined || day === "") return { color: "#64748b", label: "기타" };
   const d = Number(day);

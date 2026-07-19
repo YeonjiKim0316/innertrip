@@ -12,6 +12,7 @@
   --point-color: #FFC107;
   --point-hover: #E6AE06;
   --point-weak: #FFF8E1;           /* 연한 앰버 배경 */
+  --point-text: #8A6100;           /* 앰버(#FFC107)는 밝아서 글자색으로 쓰면 흰/연한 배경 대비 1.5:1 수준 — 강조 텍스트엔 이 값(대비 ~5.2:1, WCAG AA) 사용 */
   --btn-text: #333333;
   --border-color: #EEEEEE;
   --shadow-color: rgba(255, 193, 7, 0.3);
@@ -48,3 +49,21 @@ body { color: var(--text-main); background: var(--bg-color); }
 .mt-seg-btn    { padding: .5rem .75rem; font-size: .875rem; font-weight: 700; color: var(--text-sub); transition: background .15s, color .15s; }
 .mt-seg-btn:hover { background: var(--bg-color); color: var(--text-main); }
 .mt-seg-div    { width: 1px; background: var(--border-color); }
+
+/* 키보드 포커스 링 — 마우스 클릭 시엔 안 뜨고 키보드(Tab 등) 이동 시에만 보임.
+   대비 확보를 위해 밝은 --point-color 대신 어두운 --point-text 사용(흰/밝은 배경에서 ~5.2:1). */
+:focus-visible {
+  outline: 2px solid var(--point-text);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* 모션 최소화 선호 시 애니메이션·전환·부드러운 스크롤을 사실상 제거 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

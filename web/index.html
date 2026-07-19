@@ -30,28 +30,28 @@
 
     <!-- AI 챗 패널 -->
     <section id="chat-panel" class="hidden mt-4 mt-card overflow-hidden flex flex-col" style="height:32rem">
-      <div id="chat-msgs" class="flex-1 overflow-y-auto p-4 space-y-3 text-[15px]">
+      <div id="chat-msgs" class="flex-1 overflow-y-auto p-4 space-y-3 text-[15px]" role="log" aria-live="polite">
         <div class="inline-block bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2">어디로 떠나세요? 예: "7/20-22 강원도 고성 40만원 미만 커플 일정 추천. 숙소는 아야진해수욕장 근처로 생각중이고, 아침 6시에 양재역에서 출발할거야. 스노클링 포인트, 맛집 위주로. 스노클링은 하루에 한 번 꼭 할거고. 이외 방문할 관광지도 추천해줘. 북한 관련 관광지는 제외."</div>
       </div>
       <div id="chat-preview-bar" class="hidden border-t border-[#EEEEEE] bg-emerald-50 p-3 flex items-center justify-between gap-2">
         <div>
           <span class="text-sm font-bold text-emerald-800">✅ 일정이 준비됐어요!</span>
-          <p id="verify-note" class="text-xs text-emerald-700/80"></p>
+          <p id="verify-note" class="text-xs text-emerald-700/80" aria-live="polite"></p>
         </div>
         <button id="btn-preview" class="mt-btn mt-btn-primary px-4 py-2 whitespace-nowrap">미리보기 만들기 →</button>
       </div>
       <div class="border-t border-[#EEEEEE] p-2 flex gap-2">
-        <input id="chat-input" class="mt-input flex-1 min-w-0 px-3 py-2" placeholder="메시지 입력…">
+        <input id="chat-input" class="mt-input flex-1 min-w-0 px-3 py-2" placeholder="메시지 입력…" aria-label="메시지 입력">
         <button id="chat-send" class="mt-btn mt-btn-primary px-5 py-2">전송</button>
       </div>
     </section>
 
     <!-- md 패널 -->
     <section id="md-panel" class="hidden mt-4 mt-card p-4">
-      <p class="text-sm mb-2 font-bold">표준 trip-md를 붙여넣으세요 (가이드·기존 일정용)</p>
-      <textarea id="md-input" rows="12" class="mt-input w-full p-3 text-sm font-mono" placeholder="---&#10;title: 여행 제목&#10;destination: 목적지&#10;start: 2026-07-20&#10;end: 2026-07-22&#10;---&#10;&#10;## 일정·장소&#10;| Day | 순서 | 장소 | 종류 | 시간 | 위도 | 경도 | 메모 |"></textarea>
+      <p class="text-sm mb-2 font-bold" id="md-input-label">표준 trip-md를 붙여넣으세요 (가이드·기존 일정용)</p>
+      <textarea id="md-input" rows="12" aria-labelledby="md-input-label" class="mt-input w-full p-3 text-sm font-mono" placeholder="---&#10;title: 여행 제목&#10;destination: 목적지&#10;start: 2026-07-20&#10;end: 2026-07-22&#10;---&#10;&#10;## 일정·장소&#10;| Day | 순서 | 장소 | 종류 | 시간 | 위도 | 경도 | 메모 |"></textarea>
       <button id="md-submit" class="mt-btn mt-btn-primary mt-2 w-full py-3">미리보기 만들기 →</button>
-      <p id="md-error" class="hidden mt-2 text-sm text-red-600"></p>
+      <p id="md-error" class="hidden mt-2 text-sm text-red-600" role="alert"></p>
     </section>
 
     <p class="mt-6 text-xs text-[#757575] text-center">
@@ -161,7 +161,7 @@
       inner.className = 'bg-white border border-[#EEEEEE] rounded-2xl shadow-sm px-3 py-2 max-w-[95%] text-sm';
       inner.innerHTML = '<p class="font-black mb-1">📋 ' + esc(data.trip.title || '일정표') + '</p>' +
         Object.entries(byDay).map(([d, items]) =>
-          '<p class="font-bold text-[#FFC107] mt-2">Day ' + esc(d) + '</p>' +
+          '<p class="font-bold text-[#8A6100] mt-2">Day ' + esc(d) + '</p>' +
           '<table class="w-full">' + items.map((p) =>
             '<tr class="border-b border-[#EEEEEE]"><td class="pr-1 text-[#757575] whitespace-nowrap align-top">' + esc(p.seq || '') + '</td>' +
             '<td class="pr-1 whitespace-nowrap align-top">' + esc(p.time || '') + '</td>' +

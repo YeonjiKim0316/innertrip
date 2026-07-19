@@ -22,12 +22,12 @@
     </div>
 
     <form id="f" class="mt-card mt-3 p-5 space-y-3">
-      <input id="pw" type="password" placeholder="비밀번호 (4자 이상)" required minlength="4" autofocus
+      <input id="pw" type="password" placeholder="비밀번호 (4자 이상)" aria-label="비밀번호 (4자 이상)" required minlength="4" autofocus
         class="mt-input w-full px-3 py-3 text-lg text-center">
-      <input id="pw2" type="password" placeholder="비밀번호 확인" required minlength="4"
+      <input id="pw2" type="password" placeholder="비밀번호 확인" aria-label="비밀번호 확인" required minlength="4"
         class="mt-input w-full px-3 py-3 text-lg text-center">
       <button type="submit" class="mt-btn mt-btn-primary w-full py-3">설정하고 시작하기</button>
-      <p id="err" class="hidden text-sm text-red-600 text-center"></p>
+      <p id="err" class="hidden text-sm text-red-600 text-center" role="alert"></p>
     </form>
 
     <div id="done" class="hidden mt-card mt-3 p-5 space-y-3">

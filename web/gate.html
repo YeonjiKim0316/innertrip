@@ -21,12 +21,12 @@
       <p class="mt-1 text-sm text-[#757575]">공유받은 비밀번호를 입력하세요</p>
     </div>
     <form id="f" class="mt-card mt-3 p-5 space-y-3">
-      <input id="pw" type="password" placeholder="비밀번호" required minlength="4" autofocus
+      <input id="pw" type="password" placeholder="비밀번호" aria-label="비밀번호" required minlength="4" autofocus
         class="mt-input w-full px-3 py-3 text-lg text-center">
-      <input id="nick" type="text" placeholder="닉네임 (선택 · 편집자 표시용)" maxlength="20"
+      <input id="nick" type="text" placeholder="닉네임 (선택 · 편집자 표시용)" aria-label="닉네임 (선택 · 편집자 표시용)" maxlength="20"
         class="mt-input w-full px-3 py-2 text-sm">
       <button type="submit" class="mt-btn mt-btn-primary w-full py-3">입장하기</button>
-      <p id="err" class="hidden text-sm text-red-600 text-center"></p>
+      <p id="err" class="hidden text-sm text-red-600 text-center" role="alert"></p>
     </form>
   </main>
   <script>

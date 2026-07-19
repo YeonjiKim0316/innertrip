@@ -30,9 +30,9 @@
       </div>
     </header>
 
-    <div id="expiry-warn" class="hidden bg-red-600 text-white text-sm font-bold text-center py-2 rounded-[12px] mt-2">⏰ 5분 안에 사라져요! 저장하려면 지금 시작하세요</div>
+    <div id="expiry-warn" class="hidden bg-red-600 text-white text-sm font-bold text-center py-2 rounded-[12px] mt-2" role="alert">⏰ 5분 안에 사라져요! 저장하려면 지금 시작하세요</div>
     <div class="bg-emerald-700 text-white rounded-[12px] p-4 flex flex-col sm:flex-row items-center justify-between gap-2 mt-2">
-      <p id="cta-text" class="text-sm font-bold">베타 기간이에요 — 신청하시면 바로 무료로 발급해드려요.</p>
+      <p id="cta-text" class="text-sm font-bold" aria-live="polite">베타 기간이에요 — 신청하시면 바로 무료로 발급해드려요.</p>
       <div class="flex gap-2 shrink-0">
         <button id="btn-retry" class="mt-btn bg-white/20 hover:bg-white/30 text-white text-sm px-4 py-2 whitespace-nowrap">↩ 다시 만들기</button>
         <button id="btn-pay" class="mt-btn bg-white text-emerald-800 font-black px-6 py-2 whitespace-nowrap">🚀 베타 이용 신청</button>
@@ -48,8 +48,8 @@
 
     <section class="mt-4 mt-card p-4">
       <h2 class="font-black text-lg mb-2">🗺 지도</h2>
-      <div id="map" class="w-full border border-[#EEEEEE] rounded-[12px] overflow-hidden" style="height:340px"></div>
-      <p id="map-note" class="text-xs text-[#757575] mt-1"></p>
+      <div id="map" role="img" aria-label="여행 장소 지도, 상세 일정은 위 목록 참고" class="w-full border border-[#EEEEEE] rounded-[12px] overflow-hidden" style="height:340px"></div>
+      <p id="map-note" class="text-xs text-[#757575] mt-1" aria-live="polite"></p>
     </section>
 
     <section id="budget-sec" class="hidden mt-4 mt-card p-4">
@@ -65,12 +65,12 @@
     <p class="my-6 text-xs text-[#757575] text-center">⚠️ AI가 생성한 일정입니다. 운영시간·가격 등은 변동될 수 있으니 확인하세요.</p>
   </main>
 
-  <div id="apply-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+  <div id="apply-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="apply-modal-title">
     <div class="mt-card p-5 w-full max-w-sm">
-      <h2 class="text-lg font-black mb-1">🚀 베타 이용 신청</h2>
+      <h2 id="apply-modal-title" class="text-lg font-black mb-1">🚀 베타 이용 신청</h2>
       <p class="text-xs text-[#757575] mb-3">신청 즉시 무료로 발급해드려요. 이메일은 발급 안내에만 쓰고 여행 카드 만료 시 함께 삭제돼요.</p>
-      <input id="apply-contact" type="email" placeholder="이메일 주소" class="mt-input w-full px-3 py-2">
-      <p id="apply-err" class="hidden text-sm text-red-600 mt-2"></p>
+      <input id="apply-contact" type="email" placeholder="이메일 주소" aria-label="이메일 주소" class="mt-input w-full px-3 py-2">
+      <p id="apply-err" class="hidden text-sm text-red-600 mt-2" role="alert"></p>
       <div class="flex mt-3 gap-2">
         <button id="apply-cancel" class="mt-btn mt-btn-outline flex-1 py-2">취소</button>
         <button id="apply-send" class="mt-btn mt-btn-primary flex-1 py-2">신청하기</button>
@@ -242,11 +242,17 @@
       document.getElementById('apply-contact').value = '';
       document.getElementById('apply-modal').classList.remove('hidden');
       document.getElementById('apply-modal').classList.add('flex');
+      document.getElementById('apply-contact').focus();
     };
-    document.getElementById('apply-cancel').onclick = () => {
+    const closeApplyModal = () => {
       document.getElementById('apply-modal').classList.add('hidden');
       document.getElementById('apply-modal').classList.remove('flex');
     };
+    document.getElementById('apply-cancel').onclick = closeApplyModal;
+    // 접근성: Esc로 신청 모달 닫기
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !document.getElementById('apply-modal').classList.contains('hidden')) closeApplyModal();
+    });
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     document.getElementById('apply-send').onclick = async () => {
       const contact = document.getElementById('apply-contact').value.trim();
