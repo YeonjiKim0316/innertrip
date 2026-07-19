@@ -72,6 +72,44 @@ export function distanceKm(a: Coord, b: Coord): number {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+// 밀집 중심 계산: 가장 이웃이 많은 점을 중심으로 잡는다(densestCenter와 같은 아이디어, 여기선 km 반경 사용).
+function densestOf(pts: Coord[], radiusKm: number): Coord | null {
+  if (!pts.length) return null;
+  let best: Coord | null = null, bestCount = -1;
+  for (const a of pts) {
+    let c = 0;
+    for (const b of pts) if (distanceKm(a, b) <= radiusKm) c++;
+    if (c > bestCount) { bestCount = c; best = a; }
+  }
+  return best;
+}
+
+// 지역 이상치 판정: 실제로 좌표가 잡힌 장소들의 밀집 중심에서 MAX_REGION_KM을 넘게 떨어진 곳은
+// 타 지역(서울·제주·북한 등) 동명 오매칭으로 보고 걸러낸다. geocodeArea center가 없거나 틀려도
+// "다수의 올바른 좌표"가 스스로 기준을 만들기 때문에 카카오 다운 상황에서도 동작한다.
+// 출발지/교통(TRANSIT_NAME_RE)은 목적지 반경 밖이 정상이라 이상치 판정에서 제외한다.
+// 표본이 3곳 미만이면(기준을 세우기 부족) 아무것도 걸러내지 않는다.
+// 반환: places와 같은 길이의 boolean[](true = 이상치, 좌표를 비워야 함).
+export function regionOutlierFlags(places: { name: string; lat: any; lng: any }[]): boolean[] {
+  const flags = places.map(() => false);
+  const anchors: Coord[] = [];
+  const idxOf = new Map<Coord, number>();
+  places.forEach((p, i) => {
+    const lat = Number(p.lat), lng = Number(p.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return;
+    if (TRANSIT_NAME_RE.test(p.name || '')) return; // 출발지·교통은 기준·판정에서 제외
+    const c = { lat, lng };
+    anchors.push(c); idxOf.set(c, i);
+  });
+  if (anchors.length < 3) return flags;
+  const center = densestOf(anchors, MAX_REGION_KM);
+  if (!center) return flags;
+  for (const c of anchors) {
+    if (distanceKm(c, center) > MAX_REGION_KM) flags[idxOf.get(c)!] = true;
+  }
+  return flags;
+}
+
 // 좌표 있는 장소들의 다수결로 국내 여부 판정한다.
 // destination 문자열 휴리스틱(ABROAD_HINTS/KR_HINTS)이 놓친 경우를 실제 좌표로 교정하는 용도.
 // 유효 좌표(숫자로 파싱 가능한 lat/lng) 2개 미만이면 판단을 보류하고 null을 반환한다.

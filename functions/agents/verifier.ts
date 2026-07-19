@@ -6,7 +6,7 @@
 import { callGemini } from '../lib/gemini';
 import {
   geocodeOne, geocodeArea, Coord, GeoBudget, isNonGeocodable,
-  cachePreload, cacheFlush, cacheKey, cleanPlaceName,
+  cachePreload, cacheFlush, cacheKey, cleanPlaceName, regionOutlierFlags,
 } from '../lib/geocode';
 
 export interface VerifyReport {
@@ -201,6 +201,18 @@ export async function runVerifier(
       if (mi >= 0 && !/위치 미확인/.test(rows[i][mi] || '')) {
         rows[i][mi] = (rows[i][mi] ? rows[i][mi] + ' · ' : '') + '위치 미확인';
       }
+    }
+  }
+
+  // ── 지역 이상치 제거(후처리): 잡힌 좌표들의 밀집 중심에서 크게 벗어난 곳(타 지역·북한 동명 오매칭)을
+  // 좌표만 지우고 '위치 미확인'으로 돌린다. geocodeArea center가 없거나 틀려도 다수 좌표가 기준을 만든다.
+  const flags = regionOutlierFlags(rows.map((r) => ({ name: r[ni], lat: r[lai], lng: r[lni] })));
+  for (let i = 0; i < rows.length; i++) {
+    if (!flags[i]) continue;
+    rows[i][lai] = ''; rows[i][lni] = '';
+    if (!report.unresolved.includes(rows[i][ni])) report.unresolved.push(rows[i][ni]);
+    if (mi >= 0 && !/위치 미확인/.test(rows[i][mi] || '')) {
+      rows[i][mi] = (rows[i][mi] ? rows[i][mi] + ' · ' : '') + '위치 미확인';
     }
   }
 
