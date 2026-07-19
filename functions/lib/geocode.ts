@@ -13,6 +13,15 @@ const MISS_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 — 실패는 짧게만 기
 // 실패 마커 좌표. (0,0)은 기니만 인근 공해상이라 실제 장소 데이터와 충돌하지 않는다.
 const MISS_COORD: Coord = { lat: 0, lng: 0 };
 
+// 목적지 중심에서 이 거리(km)를 넘는 결과는 오매칭으로 간주해 버린다.
+// 하루 여행 반경은 넉넉히 허용하되(왕복 이동 포함 80km면 충분), 서울/제주 등
+// 타 지역의 동명 장소로 잘못 매칭되는 경우만 걸러내는 것이 목적이다.
+const MAX_REGION_KM = 80;
+
+// 출발지·집결지·교통 관련 장소명 — 목적지 반경 밖에 있는 게 정상이므로 반경 가드를 스킵한다.
+// 예: 강원 여행의 "양재역"(서울 집결지)은 center에서 멀어도 오매칭이 아니라 정상 데이터다.
+const TRANSIT_NAME_RE = /출발|공항|터미널|휴게소|나들목|IC|기차역|역$|역\s|정류장|→|->/;
+
 // 정규화된 캐시 키. 대소문자·앞뒤/연속 공백 차이로 캐시가 갈리지 않도록 정규화한다.
 export function cacheKey(name: string, destination: string): string {
   const norm = (s: string) => (s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -50,6 +59,17 @@ export function parenAltName(name: string): string | null {
 // 한국 대략 bbox: lat 33~39, lng 124~132
 export function isKoreaCoord(lat: number, lng: number): boolean {
   return lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132;
+}
+
+// 두 좌표 간 대권거리(haversine, km). 지구 반경 6371km.
+export function distanceKm(a: Coord, b: Coord): number {
+  const R = 6371;
+  const dLat = (b.lat - a.lat) * Math.PI / 180;
+  const dLng = (b.lng - a.lng) * Math.PI / 180;
+  const lat1 = a.lat * Math.PI / 180;
+  const lat2 = b.lat * Math.PI / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 // 좌표 있는 장소들의 다수결로 국내 여부 판정한다.
@@ -245,7 +265,7 @@ export async function geocodeArea(
 }
 
 // 장소 1건. 장소당 최대 5회 시도:
-//   국내: kakao(clean, center) → kakao(`${clean} ${area}`) → kakao(clean, 전국) → nominatim(`${clean}, ${destination}`) → nominatim(clean)
+//   국내: kakao(`${area} ${clean}`, center) → kakao(`${clean} ${area}`) → kakao(clean, 전국) → nominatim(`${clean}, ${destination}`) → nominatim(clean)
 //   해외: destination에 콤마 있으면(다국가 표기) nominatim(clean) → 실패 시 괄호 속 대체 검색어(altName) → 그래도 실패면 nominatim(`${clean}, 첫 국가`)
 //         콤마 없으면 nominatim(`${clean}, ${destination}`) → 실패 시 altName
 // db(supabase client)를 넘기면 geocode_cache를 먼저 조회하고, 새로 찾은 결과는 캐시에 남긴다.
@@ -268,10 +288,12 @@ export async function geocodeOne(
   // 실제로 fetch를 시도했는지(예산 소진/카카오 다운으로 건너뛴 게 아닌지) 판별용.
   // 이 값이 true인 경로를 하나라도 거쳤을 때만 실패를 캐시에 남긴다 — "진짜 실패"만 기억한다.
   const willAttempt = () => budget.left > 0 && !budget.kakaoDown && !(budget.deadline && Date.now() > budget.deadline);
+  // 검색어에 여행지명을 앞에 붙여 그 지역을 겨냥한다("울진 우성식당") — 동명 타지역 오매칭을 줄인다.
+  const regionQuery = area ? `${area} ${clean}` : clean;
   if (domestic && kakaoKey) {
     if (center) {
       if (willAttempt()) attempted = true;
-      const hit = await kakaoSearch(budget, clean, kakaoKey, center);
+      const hit = await kakaoSearch(budget, regionQuery, kakaoKey, center);
       if (hit) { result = hit; provider = 'kakao'; }
     }
     if (!result) {
@@ -323,6 +345,17 @@ export async function geocodeOne(
       }
       if (n) { result = n; provider = 'nominatim'; }
     }
+  }
+  // 지역 반경 가드: 목적지 중심(center)에서 MAX_REGION_KM을 넘게 떨어진 결과는 동명 타 지역
+  // 장소로의 오매칭으로 보고 버린다(엉뚱한 핀보다 "위치 미확인"이 낫다). 출발지/집결지/교통
+  // 관련 장소(TRANSIT_NAME_RE)는 목적지 반경 밖이 정상이므로 예외로 스킵한다. center가 없으면
+  // (geocodeArea 실패 등) 바운드할 기준이 없으니 가드 자체를 스킵한다. 국내·해외 모두 적용.
+  if (result && center && !TRANSIT_NAME_RE.test(name) && distanceKm(result, center) > MAX_REGION_KM) {
+    result = null;
+    provider = '';
+    // 오매칭 배제는 "장소가 실제로 없다"는 진짜 실패와 다르다 — 재시도 여지가 있으니
+    // miss로 캐시하지 않는다(attempted=false로 cacheStore의 miss 저장 분기를 건너뛴다).
+    attempted = false;
   }
   // 카카오가 이번 invocation 중 다운됐다면 국내 실패는 "진짜 실패"가 아니다 — 첫 장소는
   // kakaoDown 감지 전에 attempted=true가 되어 miss로 캐시되고, 24시간 동안 재시도를 막는다.
