@@ -37,6 +37,14 @@
       #pwa-banner { bottom: 0.75rem; }
       #tabs { padding-bottom: 0; }
     }
+    /* 읽기전용(샘플·여행사 일정표 잠금): 편집 관련 컨트롤을 CSS로 일괄 숨김.
+       JS 쪽(crud/openEdit 등)에서도 한 번 더 막지만(방어), 여기선 보이지 않게만 처리. */
+    body.ro .ro-hide,
+    body.ro [data-edit], body.ro [data-del], body.ro [data-move], body.ro .fix-loc,
+    body.ro [data-ck-toggle], body.ro .cand-add-btn,
+    body.ro .memory-review-edit, body.ro .memory-review-save, body.ro .memory-review-cancel, body.ro .memory-review-input {
+      display: none !important;
+    }
     /* 인쇄: 일정(모든 DAY 펼침) → 예산 → 체크리스트 순으로, 상호작용 요소는 숨김 */
     @media print {
       body { background: #fff !important; }
@@ -69,7 +77,8 @@
       <div class="flex flex-col sm:flex-row sm:flex-nowrap sm:justify-between items-stretch sm:items-start gap-3 mt-1">
         <div class="min-w-0 flex-1">
           <h1 id="h-title" class="text-2xl sm:text-3xl font-black inline break-words">불러오는 중…</h1>
-          <button id="edit-title" class="ml-1 text-sm text-[#757575] hover:text-[#8A6100] align-middle" title="제목 편집" aria-label="제목 편집">✏️</button>
+          <button id="edit-title" class="ro-hide ml-1 text-sm text-[#757575] hover:text-[#8A6100] align-middle" title="제목 편집" aria-label="제목 편집">✏️</button>
+          <span id="ro-badge" class="hidden ml-1 inline-block bg-[#FAFAFA] border border-[#EEEEEE] text-[#757575] text-xs font-bold rounded-full px-2 py-0.5 align-middle"></span>
           <div id="title-edit" class="hidden mt-1 flex items-center gap-1.5">
             <input id="title-input" maxlength="80" aria-label="여행 제목" class="mt-input px-2 py-1 text-lg font-black w-full max-w-xs">
             <button id="title-save" class="mt-btn mt-btn-primary text-xs px-2 py-1 whitespace-nowrap">저장</button>
@@ -90,7 +99,8 @@
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2">
             <p id="online" class="text-xs text-[#757575] whitespace-nowrap" aria-live="polite"></p>
-            <button id="btn-pw" class="text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap">🔒 비밀번호 변경</button>
+            <button id="ro-toggle" class="hidden text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap"></button>
+            <button id="btn-pw" class="ro-hide text-xs text-[#757575] hover:text-[#333333] underline whitespace-nowrap">🔒 비밀번호 변경</button>
           </div>
         </div>
       </div>
@@ -130,7 +140,7 @@
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#757575] text-sm" aria-hidden="true">🔍</span>
             <input id="place-q" placeholder="장소 검색" aria-label="장소 검색" class="mt-input rounded-full h-9 w-full pl-8 pr-3 text-sm">
           </div>
-          <button onclick="openEdit('places',{})" class="mt-btn mt-btn-primary text-sm px-4 h-9 whitespace-nowrap shrink-0">➕ 직접</button>
+          <button onclick="openEdit('places',{})" class="ro-hide mt-btn mt-btn-primary text-sm px-4 h-9 whitespace-nowrap shrink-0">➕ 직접</button>
         </div>
       </div>
       <p id="geo-note" class="text-xs text-[#757575] mb-1" aria-live="polite"></p>
@@ -168,7 +178,7 @@
       <div class="flex gap-2 mb-2 no-print">
         <input id="cand-q" placeholder="장소 검색해서 후보에 추가…" aria-label="장소 검색해서 후보에 추가" class="mt-input flex-1 min-w-0 px-3 py-2 text-sm">
         <button id="cand-search-btn" class="mt-btn mt-btn-primary px-4 text-sm shrink-0" aria-label="검색">🔍</button>
-        <button onclick="openEdit('places',{day:0})" class="mt-btn mt-btn-primary text-sm px-4 h-9 whitespace-nowrap shrink-0">➕ 직접</button>
+        <button onclick="openEdit('places',{day:0})" class="ro-hide mt-btn mt-btn-primary text-sm px-4 h-9 whitespace-nowrap shrink-0">➕ 직접</button>
       </div>
       <ul id="cand-results" class="hidden mt-card text-sm mb-3 divide-y divide-[#EEEEEE] no-print" aria-label="검색된 후보 장소"></ul>
       <div id="cand-list" class="grid gap-3 sm:grid-cols-2"></div>
@@ -206,7 +216,7 @@
     <!-- 준비 -->
     <section data-sec="prep" id="sec-prep" role="tabpanel" aria-labelledby="tab-prep" class="sec hidden mt-4 mt-card p-4">
       <h2 class="font-black text-lg mb-2">📝 메모 체크리스트</h2>
-      <div class="flex mb-3 gap-2 no-print">
+      <div class="ro-hide flex mb-3 gap-2 no-print">
         <input id="ck-input" placeholder="할 일 입력 후 추가…" aria-label="할 일 입력" class="mt-input flex-1 min-w-0 px-3 py-2">
         <input id="ck-assignee" placeholder="담당자(선택)" aria-label="담당자(선택)" class="mt-input w-24 sm:w-28 px-2 py-2 text-sm">
         <button id="ck-add" class="mt-btn mt-btn-primary px-4">추가</button>
@@ -221,7 +231,7 @@
     <section data-sec="budget" id="sec-budget" role="tabpanel" aria-labelledby="tab-budget" class="sec hidden mt-4 mt-card p-4">
       <div class="flex justify-between items-center mb-2 no-print">
         <h2 class="font-black text-lg">💰 예산</h2>
-        <button onclick="openEdit('budget',{})" class="mt-btn mt-btn-primary text-sm px-3 py-1.5">➕ 항목</button>
+        <button onclick="openEdit('budget',{})" class="ro-hide mt-btn mt-btn-primary text-sm px-3 py-1.5">➕ 항목</button>
       </div>
       <h2 class="font-black text-lg mb-2 hidden print:block">💰 예산</h2>
       <div id="budget-table" class="overflow-x-auto"></div>
@@ -234,7 +244,7 @@
         <p id="memory-summary" class="text-sm text-[#757575]"></p>
       </div>
       <div id="memory-timeline" class="space-y-4"></div>
-      <div class="mt-card p-4 mt-4">
+      <div class="ro-hide mt-card p-4 mt-4">
         <h3 class="font-bold text-sm mb-2">📝 전체 후기</h3>
         <textarea id="memory-review" maxlength="2000" rows="5" placeholder="이번 여행은 어땠나요? 전체 소감을 남겨보세요…" aria-label="전체 여행 후기" class="mt-input w-full px-3 py-2 text-sm"></textarea>
         <div class="flex justify-between items-center mt-2">
@@ -293,7 +303,7 @@
         <button id="qa-close" class="text-[#333333]/80 hover:text-[#333333] text-xl leading-none" aria-label="닫기">×</button>
       </div>
       <div id="qa-msgs" class="flex-1 overflow-y-auto p-3 space-y-2 text-sm bg-[#FAFAFA]" role="log" aria-live="polite">
-        <div class="bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm inline-block">일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-[#757575]">예: "Day 2 오전에 숙소 근처 전망 좋은 카페 추가해줘", "숙소 근처 맛집 검색", "장소 간 이동 거리를 고려하여 순서를 최적화해"</span></div>
+        <div id="qa-intro" class="bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm inline-block">일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-[#757575]">예: "Day 2 오전에 숙소 근처 전망 좋은 카페 추가해줘", "숙소 근처 맛집 검색", "장소 간 이동 거리를 고려하여 순서를 최적화해"</span></div>
       </div>
       <div class="p-2 border-t border-[#EEEEEE] flex gap-2">
         <input id="qa-input" placeholder="질문 입력…" aria-label="질문 입력" class="mt-input flex-1 min-w-0 px-3 py-2 text-sm">
@@ -448,6 +458,7 @@
       document.querySelector('[data-tab="memory"]').classList.toggle('hidden', !ended);
       $('memory-badge').classList.toggle('hidden', !ended);
       renderOnline();
+      applyReadonlyUi(first);
       renderItinerary(); renderDayFilter(); renderCandidates(); renderBudget(); renderChecklist(); renderMemory();
       drawMarkers(); drawCandMarkers();
       updateStickyOffsets();
@@ -460,6 +471,50 @@
         if (!TRIP.is_domestic) loadFx();
       }
     }
+
+    // ── 읽기전용(샘플·여행사 일정표 잠금) UI 반영: 배지·body.ro 클래스(CSS로 편집 컨트롤 일괄 숨김)·
+    // 소유자용 잠금 토글(비샘플에만 노출) · AI 가이드 첫 안내 문구 · 샘플 3회 제한 UI.
+    function applyReadonlyUi(first) {
+      document.body.classList.toggle('ro', !!TRIP.readonly);
+      const badge = $('ro-badge');
+      if (TRIP.sample) { badge.textContent = '👀 예시'; badge.classList.remove('hidden'); }
+      else if (TRIP.readonly) { badge.textContent = '🔒 읽기 전용'; badge.classList.remove('hidden'); }
+      else badge.classList.add('hidden');
+
+      // 소유자(=세션으로 접속한 비샘플 trip)에게만 잠금 토글 노출. 실제 on/off는 update-info가
+      // 세션 필요(401)로 막아주므로, 샘플만 아니면 후보로 보고 노출한다.
+      const roToggle = $('ro-toggle');
+      roToggle.classList.toggle('hidden', !!TRIP.sample);
+      roToggle.textContent = TRIP.readonly ? '🔓 잠금 해제' : '🔒 읽기 전용으로 잠그기';
+
+      if (first) {
+        const intro = $('qa-intro');
+        if (TRIP.readonly) {
+          intro.innerHTML = '🔎 검색·질문은 되지만 일정 수정은 예시라 안 돼요. <strong>내 여행 카드를 만들면 수정도 할 수 있어요.</strong>';
+        }
+      }
+      applyQaLimitUi();
+    }
+    $('ro-toggle').onclick = async () => {
+      const next = !TRIP.readonly;
+      $('ro-toggle').disabled = true;
+      try {
+        const r = await fetch('/api/trip/update-info', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, readonly: next }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { alert(d.error || 'HTTP ' + r.status); return; }
+        TRIP.readonly = d.readonly;
+        track('readonly_toggled', { readonly: TRIP.readonly });
+        lastJson = '';
+        renderAll(false);
+      } catch (e) {
+        alert('❌ ' + e.message);
+      } finally {
+        $('ro-toggle').disabled = false;
+      }
+    };
 
     // ── 일정 카드 (CRUD 버튼 포함)
     // 서버 isNonGeocodable(functions/lib/geocode.ts)과 동일 규칙의 클라이언트 복제본 — 좌표가 애초에 없는 게 정상인 항목은 배지 생략
@@ -674,6 +729,7 @@
         : '<p class="text-sm text-[#757575]">일정이 없어요.</p>';
     }
     $('memory-timeline').addEventListener('click', async (e) => {
+      if (TRIP.readonly) return; // 방어: 소감 입력 버튼들은 CSS로 숨겨져 있음
       const editBtn = e.target.closest('.memory-review-edit');
       if (editBtn) { memoryEditingPlaceId = editBtn.dataset.id; renderMemory(); return; }
       const cancelBtn = e.target.closest('.memory-review-cancel');
@@ -690,6 +746,7 @@
       }
     });
     $('memory-review-save').onclick = async () => {
+      if (TRIP.readonly) return;
       const review = $('memory-review').value.trim();
       $('memory-review-save').disabled = true;
       try {
@@ -713,6 +770,9 @@
 
     // ── CRUD 공용
     async function crud(table, action, fields) {
+      // 방어: 편집 버튼들은 CSS(body.ro)로 숨겨져 있지만, 혹시 모를 잘못된 호출에 대비해
+      // 실행 단계에서도 한 번 더 막는다 — 서버(/api/data)도 readonly면 403을 주므로 최종 방어선은 서버.
+      if (TRIP.readonly) { alert('읽기 전용 일정이에요'); return false; }
       const r = await fetch('/api/data/' + table + '/' + action, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, ...fields }),
@@ -762,6 +822,7 @@
       if (mv) { await movePlace(mv.dataset.id, mv.dataset.move); return; }
       const fx = e.target.closest('.fix-loc');
       if (fx) {
+        if (TRIP.readonly) return;
         fixTargetId = fx.dataset.id;
         showTab('plan');
         const pq = $('place-q');
@@ -796,6 +857,8 @@
       const term = q.value.trim();
       applyPlaceSearchFilter(term);  // 일정 카드 필터는 즉시(디바운스 없이) 반영 — 이미 로드된 PLACES 대상 로컬 매칭
       clearTimeout(searchTimer);
+      // 읽기전용: 외부 검색 결과로 새 장소를 "추가"하는 흐름 자체를 막는다 (일정 내 필터링은 위에서 이미 반영됨)
+      if (TRIP.readonly) { resUl.classList.add('hidden'); return; }
       if (term.length < 2) { resUl.classList.add('hidden'); return; }
       searchTimer = setTimeout(async () => {
         const r = await fetch('/api/search-place', {
@@ -891,6 +954,7 @@
     }
     let editState = null;
     window.openEdit = (table, row) => {
+      if (TRIP.readonly) return; // 방어: ➕직접/✏️편집 버튼은 숨겨져 있지만 호출 경로 전체를 한 곳에서 막는다
       editState = { table, id: row.id ?? null, extra: { lat: row.lat, lng: row.lng } };
       const isCandidate = table === 'places' && Number(row.day) === 0;
       $('modal-title').textContent = (row.id ? '편집' : '추가') + ' · ' + (isCandidate ? '후보 장소' : TABLE_LABEL[table]);
@@ -1256,17 +1320,49 @@
       const ymd = now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0');
       return 'it_qa_used_' + token + '_' + ymd;
     }
+    // 샘플(공개 예시)은 서버가 IP당 3회/시간(429)로 막지만, 여기선 UX용으로 세션당 3회를 클라이언트에서도 센다.
+    const SAMPLE_QA_LIMIT = 3;
+    function sampleQaKey() { return 'it_qa_sample_' + token; }
+    function sampleQaUsed() { return Number(sessionStorage.getItem(sampleQaKey()) || 0); }
     function renderQaCount() {
+      if (TRIP.sample) { $('qa-count').textContent = '예시 ' + sampleQaUsed() + '/' + SAMPLE_QA_LIMIT; return; }
       const n = Number(sessionStorage.getItem(qaCountKey()) || 0);
       $('qa-count').textContent = '오늘 ' + n + '/30';
     }
     function incQaCount() {
-      const n = Number(sessionStorage.getItem(qaCountKey()) || 0) + 1;
-      sessionStorage.setItem(qaCountKey(), String(n));
+      if (TRIP.sample) {
+        sessionStorage.setItem(sampleQaKey(), String(sampleQaUsed() + 1));
+      } else {
+        const n = Number(sessionStorage.getItem(qaCountKey()) || 0) + 1;
+        sessionStorage.setItem(qaCountKey(), String(n));
+      }
       renderQaCount();
+      applyQaLimitUi();
+    }
+    let qaLimitMsgShown = false;
+    function qaLimitMsg() {
+      const div = document.createElement('div');
+      const b = document.createElement('div');
+      b.className = 'inline-block bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm max-w-[85%]';
+      b.append('예시 체험은 3회까지예요 — ');
+      const a = document.createElement('a');
+      a.href = '/'; a.className = 'underline text-[#8A6100] font-bold'; a.textContent = '내 카드 만들기';
+      b.appendChild(a);
+      div.appendChild(b);
+      $('qa-msgs').appendChild(div);
+      $('qa-msgs').scrollTop = $('qa-msgs').scrollHeight;
+    }
+    // 샘플 3회 제한 도달 시 입력창 비활성 + 안내. TRIP.sample이 아니면 항상 입력 가능.
+    function applyQaLimitUi() {
+      const limited = !!TRIP.sample && sampleQaUsed() >= SAMPLE_QA_LIMIT;
+      $('qa-input').disabled = limited;
+      $('qa-send').disabled = limited;
+      $('qa-input').placeholder = limited ? '예시 체험은 3회까지예요' : '질문 입력…';
+      if (limited && !qaLimitMsgShown) { qaLimitMsgShown = true; qaLimitMsg(); }
     }
     renderQaCount();
     async function qaSend() {
+      if (TRIP.sample && sampleQaUsed() >= SAMPLE_QA_LIMIT) { applyQaLimitUi(); return; }
       const q = $('qa-input').value.trim();
       if (!q) return;
       $('qa-input').value = '';
@@ -1381,6 +1477,7 @@
       $('pw-new').value = ''; $('pw-new2').value = ''; $('pw-err').classList.add('hidden');
     };
     $('btn-pw').onclick = () => {
+      if (TRIP.readonly) return;
       $('pw-err').classList.add('hidden');
       $('pw-modal').classList.remove('hidden'); $('pw-modal').classList.add('flex');
       $('pw-new').focus();
@@ -1438,6 +1535,7 @@
       else if (e.key === 'Escape') { e.preventDefault(); closeTitleEdit(); }
     });
     $('title-save').onclick = async () => {
+      if (TRIP.readonly) return;
       const title = $('title-input').value.trim();
       if (title.length < 1 || title.length > 80) return alert('제목은 1~80자로 입력해주세요');
       $('title-save').disabled = true;
