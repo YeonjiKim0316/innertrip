@@ -137,7 +137,7 @@
         const color = DAY_COLORS[(Number(d) - 1) % DAY_COLORS.length] || '#d97706';
         return '<div><p class="font-black text-xl mb-2" style="color:' + color + '">DAY ' + d + '</p>' +
           items.map((p) =>
-            '<div class="mt-card overflow-hidden border-l-4 flex mb-2" style="border-left-color:' + color + '">' +
+            '<div class="mt-card overflow-hidden flex mb-2">' +
             '<div class="text-white text-2xl font-black w-12 flex items-center justify-center shrink-0 rounded-l-[12px]" style="background:' + color + '">' + esc(p.seq ?? '·') + '</div>' +
             '<div class="p-3 min-w-0"><p class="font-bold">' + (KIND_ICON[p.kind] || '📍') + ' ' + esc(p.name) +
             (p.lat == null ? ' <span class="text-xs bg-[#FFB331]/20 text-[#333333] px-1 rounded-[8px] font-bold">📍위치 미확인</span>' : '') + '</p>' +
