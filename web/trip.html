@@ -66,7 +66,7 @@
           <button id="font-plus" class="mt-seg-btn" aria-label="글자 크게">가+</button>
         </div>
       </div>
-      <div class="flex flex-wrap sm:flex-nowrap justify-between items-start gap-3 mt-1">
+      <div class="flex flex-col sm:flex-row sm:flex-nowrap sm:justify-between items-stretch sm:items-start gap-3 mt-1">
         <div class="min-w-0 flex-1">
           <h1 id="h-title" class="text-2xl sm:text-3xl font-black inline break-words">불러오는 중…</h1>
           <button id="edit-title" class="ml-1 text-sm text-[#757575] hover:text-[#8A6100] align-middle" title="제목 편집" aria-label="제목 편집">✏️</button>
@@ -283,7 +283,7 @@
 
   <!-- AI 가이드 챗봇 -->
   <div id="chatbot-wrap" class="fixed bottom-4 right-4 z-40 flex flex-col items-end">
-    <div id="qa" class="hidden mb-3 w-[92vw] max-w-sm h-[26rem] mt-card shadow-2xl overflow-hidden flex flex-col" role="dialog" aria-label="AI 가이드 챗봇">
+    <div id="qa" class="hidden mb-3 w-[70vw] max-w-[16rem] h-[17rem] mt-card shadow-2xl overflow-hidden flex flex-col" role="dialog" aria-label="AI 가이드 챗봇">
       <div class="bg-[#FFC107] text-[#333333] px-4 py-3 flex justify-between items-center">
         <p class="font-black text-sm">🤖 AI 가이드 <span id="qa-count" class="text-[10px] text-[#333333]/80"></span></p>
         <button id="qa-close" class="text-[#333333]/80 hover:text-[#333333] text-xl leading-none" aria-label="닫기">×</button>
@@ -293,7 +293,7 @@
       </div>
       <div class="p-2 border-t border-[#EEEEEE] flex gap-2">
         <input id="qa-input" placeholder="질문 입력…" aria-label="질문 입력" class="mt-input flex-1 min-w-0 px-3 py-2 text-sm">
-        <button id="qa-send" class="mt-btn mt-btn-primary px-4 text-sm">전송</button>
+        <button id="qa-send" class="mt-btn mt-btn-primary px-3 text-sm shrink-0">전송</button>
       </div>
     </div>
     <button id="qa-toggle" class="mt-btn mt-btn-primary w-14 h-14 !rounded-full shadow-xl flex items-center justify-center text-2xl" aria-label="AI 가이드 열기/닫기">🤖</button>
