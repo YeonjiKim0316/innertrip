@@ -37,15 +37,14 @@ export const onRequestGet: PagesFunction<SessEnv> = async ({ params, env, reques
   ]);
 
   // 민감 필드 제외
-  const { family_pw_hash, payment_id, owner_id, ...safeTrip } = trip;
+  const { family_pw_hash, edit_pin_hash, payment_id, owner_id, ...safeTrip } = trip;
   // sample: 공개 샘플 토큰인지. readonly: 샘플이거나 소유자가 잠근(meta.readonly) 여행사 일정표인지.
-  // role: 이 세션이 소유자('o')·열람자('v')·비로그인(null) 중 무엇인지.
-  // collab: 소유자가 "함께 편집"을 켰는지(true면 열람자도 편집 가능).
-  // 클라이언트는 이 플래그들로 편집 UI·"함께 편집" 토글 노출 여부를 판단한다.
+  // role: 이 세션이 소유자('o', 편집 모드)·열람자('v')·비로그인(null) 중 무엇인지.
+  // has_edit_pin: 편집 PIN이 설정되어 있는지(클라이언트가 '편집' 버튼 노출 여부를 판단하는 데 쓴다).
   const readonly = isReadonlyTrip(trip, sample);
-  const collab = trip?.meta?.collab === true;
+  const has_edit_pin = !!trip.edit_pin_hash;
   return json({
-    trip: { ...safeTrip, sample, readonly, role, collab },
+    trip: { ...safeTrip, sample, readonly, role, has_edit_pin },
     places: places || [], budget: budget || [], checklist: checklist || [], activeCount: activeCount || 0,
   });
 };

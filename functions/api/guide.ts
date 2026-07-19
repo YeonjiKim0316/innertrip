@@ -148,7 +148,7 @@ const TOOLS: GeminiTool[] = [
 ];
 
 // 편집 도구를 못 쓰는 이유 — 'readonly': 샘플/여행사 일정표(meta.readonly)라 전면 차단.
-// 'viewer': 열람자인데 소유자가 "함께 편집"을 안 켬. null: 편집 가능(도구 전부 제공).
+// 'viewer': 열람 세션이라 편집 PIN으로 편집 모드를 켜지 않음. null: 편집 가능(도구 전부 제공).
 type EditBlockReason = 'readonly' | 'viewer' | null;
 
 function guidePrompt(
@@ -171,8 +171,8 @@ function guidePrompt(
       + '**대시보드 수정은 본인 대시보드에서만 할 수 있어요.** 사용자가 수정을 요청하면 이 점을 안내하세요. '
       + '(수정 도구 자체가 제공되지 않으니 절대 수정했다고 말하지 마세요.)\n'
     : editBlockReason === 'viewer'
-    ? '\n## 안내 (중요)\n지금은 열람 모드예요(소유자가 함께 편집을 켜면 수정할 수 있어요). 장소 검색·질문 답변은 되지만 일정 수정은 되지 않아요. '
-      + '**수정은 소유자에게 요청하세요.** 사용자가 수정을 요청하면 이 점을 안내하세요. '
+    ? '\n## 안내 (중요)\n지금은 열람 모드예요. 편집하려면 편집 PIN으로 편집 모드를 켜세요. 장소 검색·질문 답변은 되지만 일정 수정은 되지 않아요. '
+      + '사용자가 수정을 요청하면 이 점을 안내하세요. '
       + '(수정 도구 자체가 제공되지 않으니 절대 수정했다고 말하지 마세요.)\n'
     : '';
   return `당신은 이 여행의 AI 가이드${blocked ? '' : ' 겸 편집 에이전트'}입니다. 아래 확정된 일정 정보로 질문에 답하${blocked ? '습니다' : '고, 요청 시 도구로 직접 일정을 수정합니다'}.
@@ -217,7 +217,7 @@ const SEARCH_PLACE_LIMIT = 5;
 async function execTool(
   db: any, trip: any, env: SessEnv, name: string, args: any, searchPlaceCount: { n: number }, editBlocked: boolean,
 ): Promise<any> {
-  // 방어: 편집이 막혀 있으면(readonly 또는 열람자+collab off) callGeminiAgent에 애초에 편집 도구를
+  // 방어: 편집이 막혀 있으면(readonly 또는 편집 PIN으로 편집 모드를 안 켠 열람 세션) callGeminiAgent에 애초에 편집 도구를
   // 넘기지 않지만(TOOLS 필터링), 혹시 모를 잘못된 호출에 대비해 실행 단계에서도 한 번 더 막는다 —
   // 특히 sample은 공유 트립이라 오염되면 안 된다.
   if (editBlocked && EDIT_TOOL_NAMES.has(name)) {

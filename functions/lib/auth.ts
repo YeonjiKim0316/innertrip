@@ -21,10 +21,9 @@ export async function requireTripSession(
   return trip;
 }
 
-// 편집 권한 판정: 읽기전용(샘플/meta.readonly)이면 무조건 불가.
-// 소유자(o)는 항상 가능(단, 읽기전용이 아닐 때). 열람자(v)는 meta.collab===true(함께 편집 켜짐)일 때만 가능.
+// 편집 권한 판정("편집 PIN" 모델): 읽기전용(샘플/meta.readonly)이면 무조건 불가.
+// 그 외엔 role이 'o'(=편집 PIN으로 편집 모드에 들어온 세션)일 때만 가능. 'v'(열람 세션)는 항상 불가.
 export function canEdit(trip: any, role: SessionRole): boolean {
   if (isReadonlyTrip(trip, false)) return false;
-  if (role === 'o') return true;
-  return trip?.meta?.collab === true;
+  return role === 'o';
 }
