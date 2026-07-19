@@ -516,19 +516,7 @@
       $('edit-setpin').classList.toggle('hidden', TRIP.sample || TRIP.role !== 'o');
       $('edit-setpin').textContent = TRIP.has_edit_pin ? '🔑 편집 비밀번호 변경' : '🔑 편집 비밀번호 설정';
 
-      if (first) {
-        const intro = $('qa-intro');
-        // 할 수 있는 것(질문·검색)을 앞세우고 예시 질문을 보여준 뒤, 수정 제한 안내를 상황별로 짧게 붙인다.
-        const help = '🔎 여행지 질문·주변 맛집·운영시간 검색을 해보세요!'
-          + '<br><span class="text-xs text-[#757575]">예: "성류굴 운영시간 알려줘", "숙소 근처 맛집 추천", "이 근처 가볼만한 곳"</span>';
-        if (TRIP.sample) {
-          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">· 예시라 일정 수정은 안 돼요 — 내 카드를 만들면 수정도 할 수 있어요.</span>';
-        } else if (TRIP.readonly) {
-          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">· 읽기 전용 일정이라 수정은 안 돼요.</span>';
-        } else if (TRIP.role === 'v') {
-          intro.innerHTML = help + ' <span class="text-xs text-[#757575]">· 수정하려면 헤더의 ✏️ 편집하기에서 편집 비밀번호를 입력하세요.</span>';
-        }
-      }
+      syncQaMode(first);  // 모드(편집/열람/샘플/읽기전용)에 맞게 AI 가이드 인트로·대화를 동기화
       applyQaLimitUi();
     }
 
@@ -1384,8 +1372,30 @@
       $('qa-msgs').scrollTop = $('qa-msgs').scrollHeight;
       return div;
     }
-    // 세션 내 대화 복원 (텍스트만 저장 — user/bot 각각 qaMsg 재사용)
-    QA_LOG.forEach((e) => { qaMsg(e.q, 'user'); qaMsg(e.a, 'bot'); });
+    // ── AI 가이드 인트로/대화를 현재 모드에 맞게 그린다. 편집 가능 여부(canEditClient)가 바뀌면
+    // (열람↔편집 전환) 이전 모드의 대화를 비우고 새 모드 인트로로 다시 시작한다.
+    function qaIntroHtml() {
+      if (canEditClient) {
+        return '일정 질문, 주변 검색, 일정 편집까지! <br><span class="text-xs text-[#757575]">예: "Day 2 오전에 숙소 근처 전망 좋은 카페 추가해줘", "숙소 근처 맛집 검색", "장소 간 이동 거리를 고려하여 순서를 최적화해"</span>';
+      }
+      const help = '🔎 여행지 질문·주변 맛집·운영시간 검색을 해보세요!'
+        + '<br><span class="text-xs text-[#757575]">예: "성류굴 운영시간 알려줘", "숙소 근처 맛집 추천", "이 근처 가볼만한 곳"</span>';
+      if (TRIP.sample) return help + ' <span class="text-xs text-[#757575]">· 예시라 일정 수정은 안 돼요 — 내 카드를 만들면 수정도 할 수 있어요.</span>';
+      if (TRIP.readonly) return help + ' <span class="text-xs text-[#757575]">· 읽기 전용 일정이라 수정은 안 돼요.</span>';
+      return help + ' <span class="text-xs text-[#757575]">· 수정하려면 헤더의 ✏️ 편집하기에서 편집 비밀번호를 입력하세요.</span>';
+    }
+    function renderQaConversation() {
+      $('qa-msgs').innerHTML = '<div id="qa-intro" class="bg-white border border-[#EEEEEE] rounded-2xl px-3 py-2 shadow-sm inline-block"></div>';
+      $('qa-intro').innerHTML = qaIntroHtml();
+      QA_LOG.forEach((e) => { qaMsg(e.q, 'user'); qaMsg(e.a, 'bot'); });
+    }
+    let lastQaEdit;
+    function syncQaMode(first) {
+      if (!first && lastQaEdit === canEditClient) return;   // 모드 그대로면 대화 유지
+      if (!first && lastQaEdit !== undefined) { QA_LOG = []; sessionStorage.removeItem('it_qa_' + token); }  // 모드 전환 → 대화 초기화
+      lastQaEdit = canEditClient;
+      renderQaConversation();
+    }
 
     // ── AI 가이드 잔여 횟수(근사치): 429 에러는 서버가 그대로 보여주고, 여기 카운터는 클라이언트 로컬 집계일 뿐
     // (세션스토리지 기반이라 탭을 새로 열면 리셋됨 — 서버의 실제 남은 횟수와 다를 수 있음)
