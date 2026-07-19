@@ -1,5 +1,6 @@
 import { Env, admin, json, getLiveTrip } from '../../lib/supa';
 import { verifySession, getCookie, sessionCookieName } from '../../lib/session';
+import { isSampleToken, isReadonlyTrip } from '../../lib/readonly';
 
 interface SessEnv extends Env { SESSION_SECRET: string; }
 
@@ -13,10 +14,10 @@ export const onRequestGet: PagesFunction<SessEnv> = async ({ params, env, reques
   // 랜딩의 "완성 예시 구경하기"용 공개 샘플 트립 — 비밀번호 없이 읽기 열람 허용.
   // 편집은 /api/data가 세션을 요구하므로 익명 방문자는 볼 수만 있다. env(쉼표구분)로 교체 가능.
   // 국내(sample01)·국외(sample02) 두 샘플.
-  const SAMPLE_TOKENS = ((env as any).SAMPLE_TRIP_TOKENS || 'sample01,sample02').split(',');
+  const sample = isSampleToken(env, token);
 
   // sandbox(미리보기)·공개 샘플은 공개, 그 외 paid는 세션 쿠키 필수
-  if (!trip.is_sandbox && !SAMPLE_TOKENS.includes(token)) {
+  if (!trip.is_sandbox && !sample) {
     const sess = getCookie(request, sessionCookieName(token));
     const valid = await verifySession(env.SESSION_SECRET, sess);
     if (valid !== token) return json({ error: '입장이 필요해요', needAuth: true }, 401);
@@ -34,5 +35,11 @@ export const onRequestGet: PagesFunction<SessEnv> = async ({ params, env, reques
 
   // 민감 필드 제외
   const { family_pw_hash, payment_id, owner_id, ...safeTrip } = trip;
-  return json({ trip: safeTrip, places: places || [], budget: budget || [], checklist: checklist || [], activeCount: activeCount || 0 });
+  // sample: 공개 샘플 토큰인지. readonly: 샘플이거나 소유자가 잠근(meta.readonly) 여행사 일정표인지.
+  // 클라이언트는 이 두 플래그로 편집 UI를 숨긴다.
+  const readonly = isReadonlyTrip(trip, sample);
+  return json({
+    trip: { ...safeTrip, sample, readonly },
+    places: places || [], budget: budget || [], checklist: checklist || [], activeCount: activeCount || 0,
+  });
 };

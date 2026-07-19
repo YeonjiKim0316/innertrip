@@ -9,6 +9,7 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   const token = String(body?.token || '');
   const hasTitle = !!body && 'title' in body;
   const hasReview = !!body && 'review' in body;
+  const hasReadonly = !!body && 'readonly' in body;
 
   const trip = await requireTripSession(request, env, token);
   if (trip instanceof Response) return trip;
@@ -23,12 +24,26 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     result.title = title;
   }
 
-  if (hasReview) {
-    const review = String(body.review ?? '').trim();
-    if (review.length > 2000) return json({ error: '후기는 2000자 이하로 입력하세요' }, 400);
-    // 기존 meta(beta_contact 등)를 보존하며 review만 덮어쓴다.
-    patch.meta = { ...(trip.meta || {}), review: review || null };
-    result.review = review;
+  // review·readonly는 둘 다 meta 컬럼에 들어가므로, 함께 오더라도 서로를 덮어쓰지 않도록
+  // 기존 meta에서 시작해 하나의 patch.meta로 병합한다.
+  if (hasReview || hasReadonly) {
+    const meta: Record<string, any> = { ...(trip.meta || {}) };
+
+    if (hasReview) {
+      const review = String(body.review ?? '').trim();
+      if (review.length > 2000) return json({ error: '후기는 2000자 이하로 입력하세요' }, 400);
+      meta.review = review || null;
+      result.review = review;
+    }
+
+    if (hasReadonly) {
+      // 여행사 일정표 등을 소유자가 읽기 전용으로 잠그는 토글. requireTripSession으로 소유 증명됨.
+      const readonly = Boolean(body.readonly);
+      meta.readonly = readonly;
+      result.readonly = readonly;
+    }
+
+    patch.meta = meta;
   }
 
   if (!Object.keys(patch).length) return json({ error: '변경할 내용이 없어요' }, 400);

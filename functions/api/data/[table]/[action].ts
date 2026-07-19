@@ -3,6 +3,7 @@
 import { admin, json } from '../../../lib/supa';
 import { requireTripSession, SessEnv } from '../../../lib/auth';
 import { broadcastChange } from '../../../lib/realtime';
+import { isReadonlyTrip } from '../../../lib/readonly';
 
 // 테이블·필드 화이트리스트 — 이 외의 입력은 전부 버린다
 const TABLES: Record<string, { fields: string[]; required: string[] }> = {
@@ -52,6 +53,10 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ params, request, e
 
   const trip = await requireTripSession(request, env, String(body.token || ''));
   if (trip instanceof Response) return trip;
+
+  // 여행사 일정표 등 소유자가 잠근(meta.readonly) trip은 정상 세션이 있어도 편집 거부.
+  // 공개 샘플(sample)은 세션 자체가 없어 위 requireTripSession에서 이미 막히므로 여기 도달하지 않는다.
+  if (isReadonlyTrip(trip, false)) return json({ error: '읽기 전용 일정이에요' }, 403);
 
   const db = admin(env);
 

@@ -1,13 +1,17 @@
 // AI 가이드 — 결제된 trip의 대시보드 챗봇 겸 도구 호출 에이전트.
 // planner(일정 생성)와 다른 역할: 이미 있는 일정을 안내하고, 요청 시 직접 수정한다.
-import { admin, json } from '../lib/supa';
+import { admin, json, getLiveTrip } from '../lib/supa';
 import { requireTripSession, SessEnv } from '../lib/auth';
 import { broadcastChange } from '../lib/realtime';
 import { callGeminiAgent, callGeminiSearch, GeminiTool } from '../lib/gemini';
 import { maskPii } from '../lib/pii';
 import { searchPlaces } from './search-place';
+import { isSampleToken, isReadonlyTrip } from '../lib/readonly';
+import { isRateLimited, clientIp } from '../lib/ratelimit';
 
 const DAILY_LIMIT = 70;
+// 공개 샘플 데모는 트립당이 아니라 IP당 — 익명 방문자가 반복 호출해 Gemini 쿼터를 태우는 것을 막는다.
+const SAMPLE_RATE_LIMIT = { key: 'guide:sample', windowSec: 3600, max: 3 };
 
 // /api/data 의 화이트리스트 sanitize와 동일한 방식 — id가 아닌 필드만 이 화이트리스트를 통과시킨다.
 const TABLE_FIELDS: Record<string, string[]> = {
@@ -17,6 +21,13 @@ const TABLE_FIELDS: Record<string, string[]> = {
 };
 const NUM_FIELDS = new Set(['day', 'seq', 'lat', 'lng', 'amount']);
 const KINDS = ['hotel', 'activity', 'food', 'sight', 'transport', 'etc'];
+
+// 읽기전용(샘플/여행사 일정표)일 때 TOOLS에서 제외할 편집 도구 이름 — web_search·search_place만 남긴다.
+const EDIT_TOOL_NAMES = new Set([
+  'add_place', 'update_place', 'delete_place',
+  'add_budget', 'update_budget', 'delete_budget',
+  'add_checklist', 'toggle_checklist',
+]);
 
 function sanitizeArgs(table: string, args: any): Record<string, any> {
   const out: Record<string, any> = {};
@@ -136,7 +147,7 @@ const TOOLS: GeminiTool[] = [
   },
 ];
 
-function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[]): string {
+function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[], readonly: boolean): string {
   // day===0은 일정이 아니라 '장소' 탭의 후보 목록 센티널 — 일정 줄과 섞이지 않도록 별도 섹션으로 분리
   const isCandidate = (p: any) => p.day !== null && p.day !== undefined && p.day !== '' && Number(p.day) === 0;
   const itinerary = places.filter((p) => !isCandidate(p));
@@ -148,11 +159,16 @@ function guidePrompt(trip: any, places: any[], budget: any[], checklist: any[]):
   const budgetLines = budget.map((b) => `[id:${b.id}] ${b.item}: ${Number(b.amount).toLocaleString()}원${b.memo ? ' (' + b.memo + ')' : ''}`);
   const checklistLines = checklist.map((c) => `[id:${c.id}] ${c.done ? '[x]' : '[ ]'} ${c.text}`);
   const total = budget.reduce((s, b) => s + Number(b.amount || 0), 0);
-  return `당신은 이 여행의 AI 가이드 겸 편집 에이전트입니다. 아래 확정된 일정 정보로 질문에 답하고, 요청 시 도구로 직접 일정을 수정합니다.
+  const readonlyNotice = readonly
+    ? '\n## 안내 (중요)\n이 대시보드는 읽기 전용(예시/여행사 일정표)이에요. 장소 검색·질문 답변은 되지만 일정 수정은 되지 않아요. '
+      + '**대시보드 수정은 본인 대시보드에서만 할 수 있어요.** 사용자가 수정을 요청하면 이 점을 안내하세요. '
+      + '(수정 도구 자체가 제공되지 않으니 절대 수정했다고 말하지 마세요.)\n'
+    : '';
+  return `당신은 이 여행의 AI 가이드${readonly ? '' : ' 겸 편집 에이전트'}입니다. 아래 확정된 일정 정보로 질문에 답하${readonly ? '습니다' : '고, 요청 시 도구로 직접 일정을 수정합니다'}.
 
 ## 여행 정보
 제목: ${trip.title} / 목적지: ${trip.destination} / 기간: ${trip.start_date} ~ ${trip.end_date}
-
+${readonlyNotice}
 ## 일정 (각 줄 앞 [id:...]는 수정·삭제 시 사용할 id)
 ${lines.join('\n') || '(없음)'}
 
@@ -188,8 +204,13 @@ ${checklistLines.join('\n') || '(없음)'}
 const SEARCH_PLACE_LIMIT = 5;
 
 async function execTool(
-  db: any, trip: any, env: SessEnv, name: string, args: any, searchPlaceCount: { n: number },
+  db: any, trip: any, env: SessEnv, name: string, args: any, searchPlaceCount: { n: number }, readonly: boolean,
 ): Promise<any> {
+  // 방어: readonly면 callGeminiAgent에 애초에 편집 도구를 넘기지 않지만(TOOLS 필터링),
+  // 혹시 모를 잘못된 호출에 대비해 실행 단계에서도 한 번 더 막는다 — 특히 sample은 공유 트립이라 오염되면 안 된다.
+  if (readonly && EDIT_TOOL_NAMES.has(name)) {
+    return { ok: false, error: '읽기 전용 일정이에요' };
+  }
   try {
     switch (name) {
       case 'add_place': {
@@ -309,29 +330,56 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
   const question = String(body?.question || '').trim();
   if (!question || question.length > 1000) return json({ error: '질문은 1~1000자' }, 400);
 
-  const trip = await requireTripSession(request, env, String(body?.token || ''));
-  if (trip instanceof Response) return trip;
+  const token = String(body?.token || '');
+  const sample = isSampleToken(env, token);
+
+  // 샘플(공개 예시)은 익명 방문자도 체험할 수 있도록 세션 없이 trip을 바로 가져온다.
+  // 그 외 정상 trip은 기존과 동일하게 소유자 세션이 필요하다.
+  let trip: any;
+  if (sample) {
+    trip = await getLiveTrip(env, token);
+    if (!trip) return json({ error: '만료되었거나 없는 trip' }, 404);
+  } else {
+    const t = await requireTripSession(request, env, token);
+    if (t instanceof Response) return t;
+    trip = t;
+  }
 
   const db = admin(env);
 
-  // 하루 호출 제한 (이 trip의 오늘 guide user 로그 수)
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const { count } = await db.from('chat_logs')
-    .select('*', { count: 'exact', head: true })
-    .eq('trip_id', trip.id).eq('role', 'user').gte('created_at', today.toISOString());
-  if ((count ?? 0) >= DAILY_LIMIT) {
-    return json({ error: `AI 가이드는 하루 ${DAILY_LIMIT}회까지예요. 내일 다시 만나요!` }, 429);
+  if (sample) {
+    // 데모 남용(익명 IP가 반복 호출) 방지 — trip별이 아니라 IP별로 3회/시간 제한.
+    if (await isRateLimited(db, clientIp(request), SAMPLE_RATE_LIMIT)) {
+      return json({ error: '예시 체험은 3회까지예요. 내 여행 카드를 만들면 제한 없이 쓸 수 있어요.' }, 429);
+    }
+  } else {
+    // 하루 호출 제한 (이 trip의 오늘 guide user 로그 수)
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const { count } = await db.from('chat_logs')
+      .select('*', { count: 'exact', head: true })
+      .eq('trip_id', trip.id).eq('role', 'user').gte('created_at', today.toISOString());
+    if ((count ?? 0) >= DAILY_LIMIT) {
+      return json({ error: `AI 가이드는 하루 ${DAILY_LIMIT}회까지예요. 내일 다시 만나요!` }, 429);
+    }
   }
+
+  const readonly = isReadonlyTrip(trip, sample);
 
   const [{ data: places }, { data: budget }, { data: checklist }, { data: history }] = await Promise.all([
     db.from('places').select('*').eq('trip_id', trip.id).order('day').order('seq'),
     db.from('budget').select('*').eq('trip_id', trip.id),
     db.from('checklist').select('*').eq('trip_id', trip.id),
-    db.from('chat_logs').select('role,content').eq('trip_id', trip.id).order('created_at', { ascending: false }).limit(6),
+    // 샘플은 chat_logs를 저장하지 않으므로(공유 트립 오염 방지) 이력 조회도 건너뛴다.
+    sample
+      ? Promise.resolve({ data: [] as any[] })
+      : db.from('chat_logs').select('role,content').eq('trip_id', trip.id).order('created_at', { ascending: false }).limit(6),
   ]);
   // 최근 대화 이력을 시간순으로 되돌려 LLM에 넘긴다 — 직전 대화를 기억하게 한다.
   // 6건/500자로 제한: 이력이 길면 과거의 "말로만 답한" 텍스트 패턴을 흉내 내며 도구 호출을 생략하는 회귀가 있었다.
   const histMsgs = (history || []).reverse().map((h: any) => ({ role: h.role, content: String(h.content).slice(0, 500) }));
+
+  // 읽기전용(샘플/여행사 일정표)이면 편집 도구를 아예 빼서 모델이 수정할 수 없게 한다.
+  const tools = readonly ? TOOLS.filter((t) => !EDIT_TOOL_NAMES.has(t.name)) : TOOLS;
 
   let answer: string;
   let edited = false;
@@ -342,9 +390,9 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     const { text, toolCalls } = await callGeminiAgent(
       env.GEMINI_API_KEY,
       [...histMsgs, { role: 'user', content: question }],
-      guidePrompt(trip, places || [], budget || [], checklist || []),
-      TOOLS,
-      (name, args) => execTool(db, trip, env, name, args, searchPlaceCount),
+      guidePrompt(trip, places || [], budget || [], checklist || [], readonly),
+      tools,
+      (name, args) => execTool(db, trip, env, name, args, searchPlaceCount, readonly),
     );
     answer = text;
     // 조회성 도구(web_search, search_place)는 일정을 바꾸지 않으므로 편집으로 치지 않는다.
@@ -364,10 +412,13 @@ export const onRequestPost: PagesFunction<SessEnv> = async ({ request, env }) =>
     return json({ error: 'AI 응답 실패: ' + e.message }, 502);
   }
 
-  await db.from('chat_logs').insert([
-    { trip_id: trip.id, role: 'user', content: maskPii(question) },
-    { trip_id: trip.id, role: 'assistant', content: answer, tools: calledTools.join(',') || null },
-  ]);
+  // 샘플은 익명 방문자가 공유하는 공개 트립이므로 chat_logs에 남기지 않는다(오염 방지).
+  if (!sample) {
+    await db.from('chat_logs').insert([
+      { trip_id: trip.id, role: 'user', content: maskPii(question) },
+      { trip_id: trip.id, role: 'assistant', content: answer, tools: calledTools.join(',') || null },
+    ]);
+  }
 
   // 대화당 1회로 충분 — 여러 도구를 호출해도 broadcast는 한 번만
   if (edited) await broadcastChange(env, trip.trip_token);
