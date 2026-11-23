@@ -62,6 +62,7 @@
       #itinerary { break-inside: auto; }
     }
   </style>
+  <script>if (location.hostname === 'innertrip.pages.dev') document.write('<style>#tab-food,#tab-memory,#sec-food,#sec-memory,#memory-badge{display:none!important}</style>');</script>
 </head>
 <body>
   <main class="max-w-4xl mx-auto p-3 sm:p-6">
@@ -474,7 +475,10 @@
       if (dday) subText += ' · ' + dday;
       $('h-sub-text').textContent = subText;
       if (TRIP.is_domestic) document.querySelector('[data-tab="fx"]').classList.add('hidden');
-      const ended = isTripEnded();
+      // 프로덕션 주소(innertrip.pages.dev)는 공개 샘플 전용 — 장소·추억 탭을 숨긴다 (functions/_middleware.ts 참고)
+      const lockedHost = location.hostname === 'innertrip.pages.dev';
+      if (lockedHost) document.querySelector('[data-tab="food"]').classList.add('hidden');
+      const ended = isTripEnded() && !lockedHost;
       document.querySelector('[data-tab="memory"]').classList.toggle('hidden', !ended);
       $('memory-badge').classList.toggle('hidden', !ended);
       renderOnline();
